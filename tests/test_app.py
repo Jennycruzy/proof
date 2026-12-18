@@ -458,3 +458,17 @@ async def test_races_are_logged_without_code(fresh, monkeypatch, tmp_path):
     assert "race_start" in kinds and "race_end" in kinds
     assert "print(1)" not in json.dumps(lines)
     assert [l for l in lines if l["event"] == "race_end"][0]["verdict"] == "YES"
+
+
+async def test_the_hostile_test_files_named_on_the_page_are_served_as_text(fresh):
+    async with client() as c:
+        for name in ("run_all.py", "fork_bomb.py", "relay_calls.py", "injection_questions.py"):
+            r = await c.get(f"/tests/hostile/{name}")
+            assert r.status_code == 200 and r.headers["content-type"].startswith("text/plain"), name
+        for bad in ("../app.py", "..%2Fapp.py", "app.py", "conftest.py", "nothing.py", "fork_bomb.pyc"):
+            assert (await c.get(f"/tests/hostile/{bad}")).status_code == 404, bad
+    import re
+    page = (proof_app.WEB / "index.html").read_text()
+    for name in re.findall(r'/tests/hostile/([a-z0-9_]+\.py)', page):
+        async with client() as c:
+            assert (await c.get(f"/tests/hostile/{name}")).status_code == 200, name

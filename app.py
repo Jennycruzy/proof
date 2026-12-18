@@ -450,6 +450,15 @@ if WEB.exists():
     def app_page():
         return FileResponse(WEB / "app.html")
 
+    @app.get("/tests/hostile/{name}")
+    def hostile_test_file(name: str):
+        """The hostile test scripts the safety section names, shown as plain text."""
+        if re.fullmatch(r"[a-z0-9_]+\.py", name):
+            for folder in (ROOT / "tests" / "hostile", ROOT / "tests" / "hostile" / "scripts"):
+                if (folder / name).is_file():
+                    return FileResponse(folder / name, media_type="text/plain; charset=utf-8")
+        raise HTTPException(404, "not found")
+
     @app.get("/p/{pid}")
     def proof_page(pid: str):
         r = _stored(pid)

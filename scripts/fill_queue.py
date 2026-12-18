@@ -21,6 +21,8 @@ If yes, write ONE question a developer would ask, in plain words, starting "Can 
 yes or no by calling the {name} API (name the library if the issue uses one, e.g. LiteLLM or PyGithub).
 If the issue is about a different provider, a UI, a build, packaging, docs typos, or a library bug that
 {name} cannot settle, answer SKIP.
+Also answer SKIP when answering would need a write, a GraphQL mutation, admin rights, or the caller's own
+account or private data: the checking script has read-only access to public data and its own key only.
 
 Reply with exactly one line: "QUESTION: <question>" or "SKIP".
 

@@ -452,7 +452,7 @@ def _share_text(p):
     q = " ".join((p["question"] or "").split())
     short = q if len(q) <= 90 else q[:87].rstrip() + "..."
     v, secs = p.get("verdict"), p.get("seconds")
-    said = {"YES": "Proven", "NO": "Not supported", "UNSURE": "No verdict"}.get(v)
+    said = {"YES": "Proven", "NO": "Not supported", "BLOCKED": "Not on this key", "UNSURE": "No verdict"}.get(v)
     if not said:
         return f"PROOF · {short}", f"A live PROOF race: {q}"
     when = f" in {secs:.1f} s" if secs else ""

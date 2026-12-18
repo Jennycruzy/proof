@@ -91,7 +91,7 @@ def qkey(vendor, question):
 def record_history(con, race_id, vendor, question, verdict, seconds, checked, kind=None):
     """Add one check to a question's history. A race that ended with no answer at all (an error) is not a check.
     A YES that is followed by a NO is flagged. Returns the flag or None."""
-    if verdict not in ("YES", "NO", "UNSURE") or not question:
+    if verdict not in ("YES", "NO", "BLOCKED", "UNSURE") or not question:
         return None
     key = qkey(vendor, question)
     before = con.execute("select verdict from question_history where qkey=? and checked<? and verdict in ('YES','NO') "

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROOF · The answer key</title>
+<meta name="description" content="Every question PROOF was scored on, the known answer, where that answer comes from, and the race that answered it.">
+<meta name="theme-color" content="#123F8C">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='%23F6D33C' stroke='%23123F8C' stroke-width='6'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/proof.css">
+<style>
+.top{padding-block:44px 28px;max-width:60em}
+.top h1{font:900 clamp(40px,5.4vw,76px)/.92 var(--display);font-stretch:66%;text-transform:uppercase;margin:0 0 18px;text-wrap:balance}
+.top p{color:var(--on-field);margin:0 0 12px;max-width:42em}
+.top .how{font:13.5px/1.6 var(--mono);color:var(--on-field-2)}
+.key{padding-bottom:96px}
+.key h2{font:900 clamp(30px,3.2vw,44px)/.95 var(--display);font-stretch:68%;text-transform:uppercase;margin:44px 0 16px}
+.rows{list-style:none;margin:0;padding:0;border-top:3px double #fff}
+.row{display:grid;grid-template-columns:150px minmax(0,1fr) minmax(0,.9fr) 170px;gap:8px 22px;align-items:start;padding:18px 0;border-bottom:1px solid rgba(255,255,255,.14)}
+.chip{display:inline-block;font:800 12px/1 var(--display);font-stretch:75%;text-transform:uppercase;letter-spacing:.06em;padding:6px 8px 5px;border-radius:5px;border:2px solid currentColor;transform:rotate(-3deg);justify-self:start;white-space:nowrap}
+.chip.yes{color:#7FE0A8}.chip.no{color:#FF9B85}.chip.blocked{color:var(--yellow)}.chip.unsure{color:var(--on-field-2);border-style:dashed}
+.q{font-weight:600}
+.q small,.src small{display:block;font:12.5px/1.5 var(--mono);color:var(--on-field-2);font-weight:400;margin-top:4px;overflow-wrap:anywhere}
+.src{font:13px/1.5 var(--mono);color:var(--on-field);overflow-wrap:anywhere}
+.src a{display:inline-flex;align-items:center;min-height:44px;margin-right:12px}
+.go a{display:inline-flex;align-items:center;min-height:44px;font:600 13px var(--mono)}
+.go .chip{margin-bottom:6px}
+.cell-l{display:none}
+.empty{color:var(--on-field);font:14px var(--mono);padding:20px 0}
+footer{border-top:1px solid rgba(255,255,255,.12);padding:28px 0 40px;font:13px/1.6 var(--mono);color:var(--on-field-2)}
+@media (max-width:980px){
+  .row{grid-template-columns:130px minmax(0,1fr);}
+  .row .src,.row .go{grid-column:2}
+  .cell-l{display:block;font:800 11px/1.2 var(--display);font-stretch:80%;text-transform:uppercase;letter-spacing:.08em;color:var(--on-field-2);margin-bottom:2px}
+}
+@media (max-width:760px){
+  .nav .links a:not(.btn){display:none}
+  .row{grid-template-columns:minmax(0,1fr)}
+  .row .src,.row .go{grid-column:1}
+}
+</style>
+</head>
+<body class="field">
+<header class="nav"><div class="wrap">
+  <a class="brand" href="/"><i aria-hidden="true"></i>PROOF</a>
+  <nav class="links" aria-label="Main"><a href="/">Home</a><a class="btn btn-red btn-small" href="/app">Ask a question <span class="arrow" aria-hidden="true">→</span></a></nav>
+</div></header>
+<main class="wrap key">
+  <section class="top">
+    <h1>The answer key</h1>
+    <p id="lede">Every question PROOF is scored on, the answer it is held to, and where that answer comes from.</p>
+    <p class="how" id="how"></p>
+  </section>
+  <div id="groups"><p class="empty">Loading the answer key…</p></div>
+</main>
+<footer><div class="wrap"><span>PROOF · the key was written from public documentation and logged API calls, not by a model.</span></div></footer>
+<script>
+{
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const names = {fireworks: "Fireworks AI", github: "GitHub API", huggingface: "Hugging Face"};
+const KNOWN = {yes: ["yes", "Yes"], no: ["no", "No"], blocked: ["blocked", "Not on this key"], unclear: ["unsure", "Not scored"]};
+const RACE = {YES: ["yes", "Proven"], NO: ["no", "Not supported"], BLOCKED: ["blocked", "Not on this key"], UNSURE: ["unsure", "No verdict"]};
+const link = (u, t) => /^https?:\/\//.test(u) ? `<a href="${esc(u)}" rel="noopener">${esc(t || u.replace(/^https?:\/\/(www\.)?/, ""))}</a>` : esc(u);
+function row(a) {
+  const k = KNOWN[a.answer] || ["unsure", a.answer];
+  const src = /^https?:\/\//.test(a.source || "") ? link(a.source) : esc(a.source || "")
+    + (a.logs || []).map(n => ` <a href="/bench/handcalls/${esc(n)}">${esc(n)}</a>`).join("");
+  const also = (a.also || []).slice(0, 2).map(u => link(u)).join("");
+  const docs = a.docs_answer ? `<small>The documentation says: ${esc(a.docs_answer)}</small>` : "";
+  const r = a.race && RACE[a.race.verdict] ? RACE[a.race.verdict] : null;
+  return `<li class="row">
+    <div><span class="cell-l">Known answer</span><span class="chip ${k[0]}">${k[1]}</span></div>
+    <div class="q">${esc(a.question)}<small>${esc(a.note || "")}</small></div>
+    <div class="src"><span class="cell-l">Source</span>${src}${also ? `<small>${also}</small>` : ""}${docs}</div>
+    <div class="go"><span class="cell-l">Race</span>${r ? `<span class="chip ${r[0]}">${r[1]}</span><br><a href="/p/${esc(a.race.id)}">Open the race</a>` : `<span class="src">not raced</span>`}</div>
+  </li>`;
+}
+fetch("/api/answers").then(r => r.json()).then(d => {
+  const rows = d.answers || [];
+  if (!rows.length) { document.getElementById("groups").innerHTML = `<p class="empty">The answer key is not available right now.</p>`; return; }
+  const m = d.meaning || {};
+  document.getElementById("how").textContent = [d.method, m.unclear && `“Not scored” means: ${m.unclear}.`].filter(Boolean).join(" ");
+  const by = {};
+  rows.forEach(a => (by[a.vendor] = by[a.vendor] || []).push(a));
+  document.getElementById("groups").innerHTML = Object.entries(by).map(([v, list]) =>
+    `<h2>${esc(names[v] || v)} <small style="font:500 13px var(--mono);text-transform:none;letter-spacing:0">${list.length} questions</small></h2><ol class="rows">${list.map(row).join("")}</ol>`).join("");
+}).catch(() => { document.getElementById("groups").innerHTML = `<p class="empty">Could not load the answer key. Refresh to try again.</p>`; });
+}
+</script>
+</body>
+</html>

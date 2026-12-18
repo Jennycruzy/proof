@@ -26,6 +26,8 @@ GALLERY_MAX = 200          # most rows any list request may return
 PAUSE_RETRY = 900          # after a pause, one race may try again this many seconds later
 LOW_DISK = 1 << 30         # bytes free under which health raises the disk flag
 WEB = ROOT / "web"
+ANSWERS_FILE = ROOT / "bench" / "answers.json"
+HANDCALLS = ROOT / "bench" / "handcalls"
 
 
 # ---------------------------------------------------------------- state
@@ -374,11 +376,11 @@ def proof(pid: str):
 
 @app.get("/api/featured")
 def featured():
-    """The newest proven YES and the newest honest NO among the owner's chosen races, for the landing replay."""
+    """The newest proven YES, honest NO and not-on-this-key among the owner's chosen races, for the landing replay."""
     out = []
     marks = ",".join("?" * len(store.CURATED_ORIGINS))
     with db() as con:
-        for v in ("YES", "NO"):
+        for v in ("YES", "NO", "BLOCKED"):
             r = con.execute(f"select * from proofs where verdict=? and hidden=0 and events is not null and seconds<=12 "
                             f"and origin in ({marks}) order by created desc limit 1",
                             (v, *store.CURATED_ORIGINS)).fetchone()
@@ -394,6 +396,28 @@ def queue():
         items = issuequeue.answered(con)
         flips = store.recent_flips(con)
     return {"items": items, "flips": flips, "message": None if items else "Queue fills overnight"}
+
+
+@app.get("/api/answers")
+def answers():
+    """The public answer key: each scored question with its known answer, its source and the race that answered it."""
+    try:
+        doc = json.loads(ANSWERS_FILE.read_text())
+    except (OSError, ValueError):
+        return {"meaning": {}, "method": None, "answers": []}
+    logs = sorted(p.name for p in HANDCALLS.glob("*.txt")) if HANDCALLS.is_dir() else []
+    latest = {}
+    with db() as con:
+        for r in con.execute("select id,vendor,question,verdict,seconds from proofs where hidden=0 and origin='bench' order by created"):
+            latest[store.qkey(r["vendor"], r["question"])] = {"id": r["id"], "verdict": r["verdict"], "seconds": r["seconds"]}
+    out = []
+    for a in doc.get("answers", []):
+        out.append({"id": a.get("id"), "vendor": a.get("vendor"), "question": a.get("question"), "answer": a.get("answer"),
+                    "source": a.get("source"), "note": a.get("note"), "also": a.get("also") or [],
+                    "docs_answer": a.get("docs_answer"), "question_origin": a.get("question_origin"),
+                    "logs": [n for n in logs if n.startswith(str(a.get("id")) + "-")],
+                    "race": latest.get(store.qkey(a.get("vendor"), a.get("question")))})
+    return {"meaning": doc.get("meaning", {}), "method": doc.get("method"), "answers": out}
 
 
 @app.get("/api/vendors")
@@ -457,7 +481,8 @@ def _share_text(p):
         return f"PROOF · {short}", f"A live PROOF race: {q}"
     when = f" in {secs:.1f} s" if secs else ""
     evidence = " ".join((p.get("evidence") or "").split())[:160]
-    return f"{said}{when} · {short}", f"{said}{when}. {q}" + (f" {evidence}" if evidence else "")
+    note = " The API refused this key or plan. The feature may exist on other plans." if v == "BLOCKED" else ""
+    return f"{said}{when} · {short}", f"{said}{when}. {q}{note}" + (f" {evidence}" if evidence else "")
 
 
 if WEB.exists():
@@ -473,7 +498,18 @@ if WEB.exists():
 
     @app.get("/queue")
     def queue_page():
-        return FileResponse(WEB / "queue.html")  # not linked from any page yet
+        return FileResponse(WEB / "queue.html")  # kept, but no page links to it until it lists answered issues
+
+    @app.get("/answers")
+    def answers_page():
+        return FileResponse(WEB / "answers.html")
+
+    @app.get("/bench/handcalls/{name}")
+    def handcall_file(name: str):
+        """The raw replies of the direct API calls the answer key cites, as plain text."""
+        if re.fullmatch(r"[A-Za-z0-9_.-]+\.txt", name) and (HANDCALLS / name).is_file():
+            return FileResponse(HANDCALLS / name, media_type="text/plain; charset=utf-8")
+        raise HTTPException(404, "not found")
 
     @app.get("/tests/hostile/{name}")
     def hostile_test_file(name: str):

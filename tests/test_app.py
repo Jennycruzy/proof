@@ -402,6 +402,55 @@ async def test_page_for_a_stored_race_has_its_own_title_description_and_tags(fre
         assert t.count('name="description"') == 1
 
 
+async def test_a_not_on_this_key_race_is_shared_and_featured_with_its_own_wording(fresh):
+    with proof_app.db() as con:
+        put(con, "bk1", "Can I get text embeddings for my pipeline?", origin="bench", verdict="BLOCKED", secs=3.5)
+    async with client() as c:
+        t = (await c.get("/p/bk1")).text
+        assert "<title>Not on this key in 3.5 s" in t
+        assert "The API refused this key or plan. The feature may exist on other plans." in t
+        assert [r["id"] for r in (await c.get("/api/featured")).json()] == ["bk1"]
+        assert (await c.get("/api/gallery?list=curated")).json()[0]["verdict"] == "BLOCKED"
+
+
+async def test_the_answer_key_page_lists_each_question_with_its_source_and_race(fresh, tmp_path, monkeypatch):
+    key = tmp_path / "answers.json"
+    key.write_text(json.dumps({"meaning": {"unclear": "no source settles it"}, "method": "read by hand", "answers": [
+        {"id": "fw-1", "vendor": "fireworks", "question": "Can I stream with the OpenAI SDK?", "answer": "yes",
+         "source": "https://example.org/doc", "note": "n", "also": []},
+        {"id": "fw-2", "vendor": "fireworks", "question": "Can I embed?", "answer": "blocked", "source": "direct API call (logged)"}]}))
+    calls = tmp_path / "calls"
+    calls.mkdir()
+    (calls / "fw-2-embed.txt").write_text("HTTP403")
+    monkeypatch.setattr(proof_app, "ANSWERS_FILE", key)
+    monkeypatch.setattr(proof_app, "HANDCALLS", calls)
+    with proof_app.db() as con:
+        put(con, "ans1", "Can I stream with the OpenAI SDK?", origin="bench")
+    async with client() as c:
+        d = (await c.get("/api/answers")).json()
+        assert [a["answer"] for a in d["answers"]] == ["yes", "blocked"]
+        assert d["answers"][0]["race"]["id"] == "ans1" and d["answers"][1]["race"] is None
+        assert d["answers"][1]["logs"] == ["fw-2-embed.txt"]
+        page = await c.get("/answers")
+        assert page.status_code == 200 and "The answer key" in page.text
+        assert (await c.get("/bench/handcalls/fw-2-embed.txt")).text == "HTTP403"
+        assert (await c.get("/bench/handcalls/..%2Fanswers.json")).status_code == 404
+
+
+async def test_the_real_answer_key_ships_with_no_keys_and_every_row_has_a_source():
+    doc = json.loads(proof_app.ANSWERS_FILE.read_text())
+    assert doc["answers"] and all(a["source"] and a["answer"] in ("yes", "no", "blocked", "unclear") for a in doc["answers"])
+    text = proof_app.ANSWERS_FILE.read_text() + "".join(p.read_text() for p in proof_app.HANDCALLS.glob("*.txt"))
+    import re
+    assert not re.search(r"(fw_[A-Za-z0-9]{10}|ghp_|github_pat_|hf_[A-Za-z0-9]{10}|Bearer [A-Za-z0-9]{20})", text)
+
+
+async def test_no_page_links_to_the_queue(fresh):
+    async with client() as c:
+        for path in ("/", "/app", "/answers"):
+            assert 'href="/queue"' not in (await c.get(path)).text
+
+
 async def test_unknown_pages_get_a_plain_404_card_and_api_errors_stay_json(fresh):
     async with client() as c:
         for path in ("/p/doesnotexist", "/nothing/here", "/index.php"):

@@ -237,7 +237,8 @@ async def relay(vendor: str, request: Request, path: str = ""):
     key = _run_key(request)
     spec = UPSTREAM.get(vendor)
     if not spec:
-        return _refused(key, 404, f"unknown vendor {vendor!r}")
+        return _refused(key, 404, f"unknown vendor {vendor!r}: every URL must start with one of "
+                                  + ", ".join("/" + v + "/" for v in sorted(UPSTREAM)))
     base, auth, rules, graphql_only = spec
     ok, status, msg = store.admit(key)
     if not ok:

@@ -214,3 +214,9 @@ async def test_revoke_reports_how_many_calls_the_relay_refused():
     await c.get("/github/user/keys", headers=hdr("pr_count"))   # path refusal counts too
     assert relay.store.revoke("pr_count") == 3
     assert relay.store.revoke("pr_unknown") == 0
+
+
+async def test_unknown_vendor_names_the_routes_that_exist():
+    c = make(ok_upstream)
+    r = await c.get("/api/models/gpt2", headers=hdr())
+    assert r.status_code == 404 and "/github/" in r.json()["error"] and "/fireworks/" in r.json()["error"]

@@ -422,3 +422,14 @@ def test_access_refusal_pattern_leaves_real_feature_refusals_alone():
     for s in ("404 Model not found", "422 Only the first 1000 search results are available",
               "400 Invalid sort parameter: params", "returned 1000 items, capped"):
         assert not AUTH_REFUSAL.search(s), s
+
+
+async def test_a_script_that_misses_the_relay_route_is_told_how_to_reach_out():
+    class OffRoute(FakeSandbox):
+        async def run(self, code, timeout, race):
+            return {"out": "httpx.ConnectError: [Errno -3] Temporary failure in name resolution", "rc": 1, "s": 0.1}
+
+    model = FakeModel(lambda l, m: code_block("yes"))
+    final, events, _ = await race(model, sandbox=OffRoute())
+    assert final["verdict"] == "UNSURE"
+    assert any("only through the relay" in p[-1]["content"] for p in model.prompts)

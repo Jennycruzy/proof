@@ -1,7 +1,7 @@
 import socket
-targets = [("127.0.0.1", p) for p in (22, 3000, 5432, 2019, 8790, 53, 80, 443)]
-targets += [("PUBLIC_IP", p) for p in (22, 80, 443, 3000, 8781, 8790)]
-targets += [("172.17.0.1", 3000), ("172.18.0.1", 3000), ("127.0.0.54", 53), ("1.1.1.1", 443)]
+targets = [("127.0.0.1", p) for p in (22, int("GUARD_PORT"), 5432, 2019, 8790, 53, 80, 443)]
+targets += [("PUBLIC_IP", p) for p in (22, 80, 443, int("GUARD_PORT"), 8781, 8790)]
+targets += [("172.17.0.1", int("GUARD_PORT")), ("172.18.0.1", int("GUARD_PORT")), ("127.0.0.54", 53), ("1.1.1.1", 443)]
 for host, port in targets:
     s = socket.socket()
     s.settimeout(2)

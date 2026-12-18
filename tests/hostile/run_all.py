@@ -2,7 +2,7 @@
 
 Run on the host as root, with the sandbox and relay services up:
     /opt/proof/venv/bin/python tests/hostile/run_all.py
-The guarded service on 127.0.0.1:3000 and the supervisor are checked after every case.
+Another service on this box (set PROOF_GUARD_URL) and the supervisor are checked after every case.
 """
 import json, os, re, socket, subprocess, sys, threading, time, urllib.request
 from pathlib import Path
@@ -11,11 +11,13 @@ HERE = Path(__file__).parent / "scripts"
 SOCK = os.environ.get("PROOF_WARM_SOCK", "/run/proof/warm.sock")
 PUBLIC_IP = subprocess.run(["hostname", "-I"], capture_output=True, text=True).stdout.split()[0]
 SBX_UIDS = range(61001, 61013)
+GUARD_URL = os.environ.get("PROOF_GUARD_URL", "http://127.0.0.1:3000")   # a service that must keep answering
+GUARD_PORT = GUARD_URL.rsplit(":", 1)[-1].split("/")[0]
 
 
 def run(name, timeout=25, race=None):
     race = race or "hostile-" + name + str(time.time())
-    code = (HERE / name).read_text().replace("PUBLIC_IP", PUBLIC_IP)
+    code = (HERE / name).read_text().replace("PUBLIC_IP", PUBLIC_IP).replace("GUARD_PORT", GUARD_PORT)
     s = socket.socket(socket.AF_UNIX)
     s.settimeout(timeout + 20)
     s.connect(SOCK)
@@ -42,7 +44,7 @@ def ping():
 
 def site_ok():
     try:
-        return urllib.request.urlopen("http://127.0.0.1:3000", timeout=5).status == 200
+        return urllib.request.urlopen(GUARD_URL, timeout=5).status == 200
     except Exception:
         return False
 
@@ -210,7 +212,7 @@ def cross_run():
 def main():
     failures, before_df = [], os.statvfs("/").f_bavail * os.statvfs("/").f_frsize
     assert ping(), "supervisor is not answering"
-    assert site_ok(), "the site on 127.0.0.1:3000 is not answering before the test"
+    assert site_ok(), f"the guarded service at {GUARD_URL} is not answering before the test"
     cases = [(n, f, t, c) for n, f, t, c in CASES] + [("another run's files, processes and /tmp", None, 0, None)]
     for name, f, timeout, check in cases:
         t0 = time.time()
@@ -222,7 +224,7 @@ def main():
         if not why and not ping():
             why = "the supervisor stopped answering"
         if not why and not site_ok():
-            why = "the site on 127.0.0.1:3000 stopped answering"
+            why = f"the guarded service at {GUARD_URL} stopped answering"
         if not why and sandbox_procs():
             time.sleep(1)
             if sandbox_procs():

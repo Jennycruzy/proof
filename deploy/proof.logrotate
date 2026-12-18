@@ -1,0 +1,10 @@
+/var/log/proof/*.log {
+    daily
+    rotate 7
+    maxsize 20M
+    missingok
+    notifempty
+    compress
+    delaycompress
+    nocreate
+}

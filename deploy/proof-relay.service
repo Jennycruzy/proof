@@ -4,10 +4,12 @@ After=network-online.target
 
 [Service]
 EnvironmentFile=/root/proof-private/proof.env
+Environment=PROOF_LOG_DIR=/var/log/proof
 ExecStart=/opt/proof/venv/bin/python /root/proof/relay.py
 RuntimeDirectory=proof
 RuntimeDirectoryPreserve=yes
 StateDirectory=proof
+LogsDirectory=proof
 Restart=always
 RestartSec=2
 

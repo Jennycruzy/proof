@@ -6,9 +6,13 @@ Wants=proof-relay.service proof-sandbox.service
 [Service]
 WorkingDirectory=/root/proof
 EnvironmentFile=/root/proof-private/proof.env
+Environment=PROOF_TRUSTED_PROXY=127.0.0.1
+Environment=PROOF_LOG_DIR=/var/log/proof
+Environment=PROOF_STATS=/var/lib/proof/stats.json
 Environment=PROOF_DB=/var/lib/proof/proof.db
 ExecStart=/opt/proof/venv/bin/uvicorn app:app --host 127.0.0.1 --port 8790
 StateDirectory=proof
+LogsDirectory=proof
 Restart=always
 RestartSec=2
 

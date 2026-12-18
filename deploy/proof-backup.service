@@ -1,0 +1,9 @@
+[Unit]
+Description=PROOF nightly copy of the race database
+
+[Service]
+Type=oneshot
+Environment=PROOF_DB=/var/lib/proof/proof.db
+Environment=PROOF_BACKUP_DIR=/var/backups/proof
+ExecStart=/opt/proof/venv/bin/python /root/proof/scripts/backup_db.py
+Nice=10

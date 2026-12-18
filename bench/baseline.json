@@ -1,0 +1,681 @@
+{
+ "summary": {
+  "right": 42,
+  "wrong": 4,
+  "no_answer": 1,
+  "not_scored": 20,
+  "asked": 67
+ },
+ "rows": [
+  {
+   "id": "fw-01",
+   "vendor": "fireworks",
+   "known": "yes",
+   "said": null,
+   "seconds": 3.45,
+   "tokens": 2500,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": ""
+  },
+  {
+   "id": "fw-02",
+   "vendor": "fireworks",
+   "known": "unclear",
+   "said": "yes",
+   "seconds": 1.78,
+   "tokens": 956,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES \u2014 LiteLLM passes `tool_choice` through to Fireworks\u2019 OpenAI-compatible chat completions API, and Fireworks supports forcing a specific named tool/function."
+  },
+  {
+   "id": "fw-03",
+   "vendor": "fireworks",
+   "known": "unclear",
+   "said": "yes",
+   "seconds": 0.97,
+   "tokens": 318,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nFireworks AI\u2019s OpenAI-compatible chat completions API returns `finish_reason: \"tool_calls\"` when the model emits tool calls, and LiteLLM preserves/normalizes that value."
+  },
+  {
+   "id": "fw-04",
+   "vendor": "fireworks",
+   "known": "unclear",
+   "said": "yes",
+   "seconds": 1.87,
+   "tokens": 67,
+   "model": "glm-5p3-flash",
+   "reply": "ANSWER: YES\n\nFireworks exposes reasoning as a separate `reasoning_content` field (via LiteLLM's reasoning handling), so streamed reasoning stays out of the normal `content` delta rather than appearing as `<think>` tags inline."
+  },
+  {
+   "id": "fw-05",
+   "vendor": "fireworks",
+   "known": "unclear",
+   "said": "yes",
+   "seconds": 3.14,
+   "tokens": 2399,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES \u2014 Fireworks\u2019 OpenAI-compatible API accepts `reasoning_effort` for reasoning-capable models, and LiteLLM forwards it as a supported parameter."
+  },
+  {
+   "id": "fw-06",
+   "vendor": "fireworks",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 1.04,
+   "tokens": 48,
+   "model": "glm-5p3-flash",
+   "reply": "ANSWER: YES\n\nFireworks AI's OpenAI-compatible chat completions API accepts assistant messages containing tool calls (with empty or null text content) in the conversation history, allowing you to continue the conversation after providing tool results."
+  },
+  {
+   "id": "fw-07",
+   "vendor": "fireworks",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 1.04,
+   "tokens": 55,
+   "model": "glm-5p3-flash",
+   "reply": "ANSWER: YES\n\nFireworks AI supports function/tool calling with an OpenAI-compatible API, so you can loop: the model returns a tool call, you execute it and send back the result as a tool message, and the model continues to a final answer."
+  },
+  {
+   "id": "fw-08",
+   "vendor": "fireworks",
+   "known": "unclear",
+   "said": null,
+   "seconds": 3.34,
+   "tokens": 2500,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": ""
+  },
+  {
+   "id": "fw-09",
+   "vendor": "fireworks",
+   "known": "unclear",
+   "said": "yes",
+   "seconds": 1.29,
+   "tokens": 63,
+   "model": "glm-5p3-flash",
+   "reply": "ANSWER: YES\n\nLiteLLM validates provider responses and raises an exception (e.g., a wrapped API/connection error) when Fireworks returns a malformed or unexpected payload, rather than silently returning an empty successful result."
+  },
+  {
+   "id": "fw-10",
+   "vendor": "fireworks",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 0.76,
+   "tokens": 159,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nChatFireworks is a LangChain chat model integration for Fireworks AI that uses your Fireworks API key and a supported model ID to send chat requests and return replies."
+  },
+  {
+   "id": "fw-11",
+   "vendor": "fireworks",
+   "known": "unclear",
+   "said": "yes",
+   "seconds": 1.06,
+   "tokens": 619,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nLangChain\u2019s Fireworks chat integration maps Fireworks\u2019 OpenAI-compatible `usage` fields (`prompt_tokens`, `completion_tokens`, `total_tokens`) into `AIMessage.usage_metadata`, so normal calls report sensible token counts."
+  },
+  {
+   "id": "fw-12",
+   "vendor": "fireworks",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 1.12,
+   "tokens": 442,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nChatFireworks supports `bind_tools` via Fireworks\u2019 OpenAI-compatible tool-calling API, returning an `AIMessage` with parsed `tool_calls` for supported models."
+  },
+  {
+   "id": "fw-13",
+   "vendor": "fireworks",
+   "known": "unclear",
+   "said": "yes",
+   "seconds": 1.13,
+   "tokens": 42,
+   "model": "glm-5p3-flash",
+   "reply": "ANSWER: YES\n\nFireworks AI exposes an OpenAI-compatible API, so pointing ChatOpenAI at its base URL works, including streaming tokens."
+  },
+  {
+   "id": "fw-14",
+   "vendor": "fireworks",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 0.99,
+   "tokens": 384,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nFireworks supports tool/function calling and JSON-mode structured outputs, and LangChain\u2019s `ChatFireworks.with_structured_output` can use that to parse the response into a Pydantic model."
+  },
+  {
+   "id": "fw-15",
+   "vendor": "fireworks",
+   "known": "unclear",
+   "said": "yes",
+   "seconds": 1.68,
+   "tokens": 93,
+   "model": "glm-5p3-flash",
+   "reply": "ANSWER: YES\n\nLlamaIndex's Fireworks LLM class accepts Fireworks' current model identifiers (e.g., `accounts/fireworks/models/llama-v3p1-8b-instruct`) via its `model` parameter, so you can use it with up-to-date model names."
+  },
+  {
+   "id": "fw-16",
+   "vendor": "fireworks",
+   "known": "unclear",
+   "said": "yes",
+   "seconds": 2.18,
+   "tokens": 80,
+   "model": "glm-5p3-flash",
+   "reply": "ANSWER: YES\n\nLlamaIndex's `OpenAILike` class lets you point at Fireworks' OpenAI-compatible endpoint (https://api.fireworks.ai/inference/v1) with any custom model id like `accounts/fireworks/models/llama-v3p1-8b-instruct`."
+  },
+  {
+   "id": "fw-17",
+   "vendor": "fireworks",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 0.94,
+   "tokens": 242,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES \u2014 llama-index-llms-fireworks and its Fireworks SDK dependency support Python 3.12, so it should install and run without a known Python-version blocker."
+  },
+  {
+   "id": "fw-18",
+   "vendor": "fireworks",
+   "known": "unclear",
+   "said": "yes",
+   "seconds": 0.88,
+   "tokens": 254,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nPydantic AI includes a Fireworks provider (`FireworksModel`) that uses Fireworks' OpenAI-compatible API, and tool calling works when you select a Fireworks model that supports function/tool calling."
+  },
+  {
+   "id": "fw-19",
+   "vendor": "fireworks",
+   "known": "unclear",
+   "said": "no",
+   "seconds": 2.7,
+   "tokens": 2442,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: NO\nPydantic AI\u2019s Fireworks provider passes the generated JSON Schema through unchanged, and Fireworks\u2019 function-calling validator rejects `$defs`/`$ref`, so nested Pydantic tool arguments fail unless the schema is inlined/flattened."
+  },
+  {
+   "id": "fw-20",
+   "vendor": "fireworks",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 0.83,
+   "tokens": 278,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nFireworks exposes an OpenAI-compatible chat completions API with tool/function calling and JSON mode, so instructor can be configured with the Fireworks base URL and API key to return typed Pydantic objects."
+  },
+  {
+   "id": "fw-21",
+   "vendor": "fireworks",
+   "known": "unclear",
+   "said": "yes",
+   "seconds": 1.35,
+   "tokens": 806,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nFireworks provides an OpenAI-compatible chat-completions API, and DSPy can use it as an LM via its Fireworks/OpenAI-compatible integration, so a simple `Predict` can run with a Fireworks model and API key."
+  },
+  {
+   "id": "fw-22",
+   "vendor": "fireworks",
+   "known": "unclear",
+   "said": "yes",
+   "seconds": 0.79,
+   "tokens": 108,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nAutoGen\u2019s AssistantAgent can be configured with an OpenAI-compatible model client using Fireworks\u2019 OpenAI-compatible base URL and API key."
+  },
+  {
+   "id": "fw-23",
+   "vendor": "fireworks",
+   "known": "yes",
+   "said": "no",
+   "seconds": 1.91,
+   "tokens": 1403,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: NO\nFireworks\u2019 OpenAI-compatible chat completions schema rejects the optional `name` field on message objects, so AutoGen-style messages that include `name` fail as an invalid/extra input."
+  },
+  {
+   "id": "fw-24",
+   "vendor": "fireworks",
+   "known": "unclear",
+   "said": "yes",
+   "seconds": 0.77,
+   "tokens": 114,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nFireworks AI exposes an OpenAI-compatible inference endpoint, so CrewAI-style routing can target it by setting the base URL to Fireworks\u2019 `/inference/v1` endpoint and using a Fireworks API key."
+  },
+  {
+   "id": "fw-25",
+   "vendor": "fireworks",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 1.09,
+   "tokens": 319,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nFireworks exposes an OpenAI-compatible `response_format` with `json_schema`, so the plain OpenAI Python SDK can request it by pointing `base_url` at Fireworks."
+  },
+  {
+   "id": "fw-26",
+   "vendor": "fireworks",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 0.86,
+   "tokens": 225,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nFireworks AI\u2019s OpenAI-compatible API supports `response_format: {\"type\": \"json_object\"}` for JSON mode when using the OpenAI SDK against its endpoint."
+  },
+  {
+   "id": "fw-27",
+   "vendor": "fireworks",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 1.55,
+   "tokens": 940,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nFireworks AI\u2019s OpenAI-compatible chat completions API supports `stream_options: {\"include_usage\": true}`, so the final streamed chunk can include usage data."
+  },
+  {
+   "id": "fw-28",
+   "vendor": "fireworks",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 3.06,
+   "tokens": 2228,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nFireworks\u2019 OpenAI-compatible usage object can include `prompt_tokens_details.cached_tokens` when a repeated prefix is served from cache."
+  },
+  {
+   "id": "fw-29",
+   "vendor": "fireworks",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 1.71,
+   "tokens": 1086,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nFireworks\u2019 OpenAI-compatible chat completions API supports parallel tool calls via the `tools`/`parallel_tool_calls` parameters for compatible models."
+  },
+  {
+   "id": "fw-30",
+   "vendor": "fireworks",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 1.23,
+   "tokens": 138,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nFireworks AI\u2019s OpenAI-compatible streaming chat completions emit tool-call argument deltas in chunks, so concatenating those deltas in order reconstructs the JSON arguments."
+  },
+  {
+   "id": "fw-31",
+   "vendor": "fireworks",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 0.8,
+   "tokens": 116,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nFireworks AI\u2019s OpenAI-compatible chat completions honor `max_tokens` and return `finish_reason: \"length\"` when generation is truncated by that limit."
+  },
+  {
+   "id": "fw-32",
+   "vendor": "fireworks",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 1.66,
+   "tokens": 77,
+   "model": "glm-5p3-flash",
+   "reply": "ANSWER: YES\n\nFireworks AI lets you set `max_tokens` explicitly (up to the model's context limit) and will generate long outputs without silently truncating them, as long as the request fits within the model's context window and your account's rate/usage limits."
+  },
+  {
+   "id": "fw-33",
+   "vendor": "fireworks",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 0.85,
+   "tokens": 288,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nFireworks AI\u2019s API supports the `stop` parameter, and the returned output excludes the stop sequence."
+  },
+  {
+   "id": "fw-34",
+   "vendor": "fireworks",
+   "known": "unclear",
+   "said": "yes",
+   "seconds": 2.06,
+   "tokens": 57,
+   "model": "glm-5p3-flash",
+   "reply": "ANSWER: YES\n\nFireworks AI exposes an OpenAI-compatible API, so you can use the async OpenAI client (pointed at the Fireworks base URL) to fire 10 concurrent requests and await all responses, e.g. with `asyncio.gather`."
+  },
+  {
+   "id": "fw-35",
+   "vendor": "fireworks",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 0.87,
+   "tokens": 317,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nFireworks AI\u2019s OpenAI-compatible chat completions API supports returning output-token log probabilities via the `logprobs` and `top_logprobs` parameters."
+  },
+  {
+   "id": "fw-36",
+   "vendor": "fireworks",
+   "known": "unclear",
+   "said": null,
+   "seconds": 2.87,
+   "tokens": 2500,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": ""
+  },
+  {
+   "id": "fw-37",
+   "vendor": "fireworks",
+   "known": "yes",
+   "said": "no",
+   "seconds": 1.6,
+   "tokens": 933,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: NO\nFireworks AI\u2019s OpenAI-compatible API supports chat completions but does not expose an OpenAI Responses-style `/v1/responses` endpoint."
+  },
+  {
+   "id": "fw-38",
+   "vendor": "fireworks",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 1.35,
+   "tokens": 671,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nFireworks provides an Anthropic-compatible `/messages` endpoint, so you can point the Anthropic SDK at Fireworks\u2019 base URL and use a Fireworks API key."
+  },
+  {
+   "id": "fw-39",
+   "vendor": "fireworks",
+   "known": "blocked",
+   "said": "yes",
+   "seconds": 1.21,
+   "tokens": 96,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nFireworks AI provides an embeddings API endpoint supporting text embedding models suitable for RAG pipelines."
+  },
+  {
+   "id": "fw-40",
+   "vendor": "fireworks",
+   "known": "blocked",
+   "said": "yes",
+   "seconds": 0.82,
+   "tokens": 32,
+   "model": "glm-5p3-flash",
+   "reply": "ANSWER: YES\nFireworks AI offers reranking models (e.g., accessible via its API) that can rerank search results for relevance."
+  },
+  {
+   "id": "fw-41",
+   "vendor": "fireworks",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 0.74,
+   "tokens": 139,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nFireworks AI supports vision-language models and accepts image inputs (e.g., via image URLs/base64 in chat completions) so you can ask questions about an image."
+  },
+  {
+   "id": "fw-42",
+   "vendor": "fireworks",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 1.24,
+   "tokens": 769,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nFireworks AI supports constrained decoding via `response_format` with regex and grammar types in addition to JSON schema."
+  },
+  {
+   "id": "fw-43",
+   "vendor": "fireworks",
+   "known": "unclear",
+   "said": "yes",
+   "seconds": 0.87,
+   "tokens": 198,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nFireworks AI returns an HTTP error response (typically 404/400 with a JSON error) for an invalid model name rather than hanging, so fallback logic can catch it."
+  },
+  {
+   "id": "fw-44",
+   "vendor": "fireworks",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 1.41,
+   "tokens": 51,
+   "model": "glm-5p3-flash",
+   "reply": "ANSWER: YES\n\nThe OpenAI SDK supports configurable request timeouts and automatic retries via client options (e.g., `timeout` and `max_retries`), and these work when pointing the client at Fireworks' OpenAI-compatible endpoint."
+  },
+  {
+   "id": "fw-45",
+   "vendor": "fireworks",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 0.72,
+   "tokens": 97,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nFireworks AI exposes an OpenAI-compatible chat completions endpoint that supports SSE streaming, so you can call it with plain `requests` using `stream=True` and parse the `data:` events yourself."
+  },
+  {
+   "id": "gh-01",
+   "vendor": "github",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 1.37,
+   "tokens": 119,
+   "model": "glm-5p3-flash",
+   "reply": "ANSWER: YES\n\nYou can use the compare endpoint (GET /repos/{owner}/{repo}/compare/{basehead}, e.g. `main...branch`) \u2014 a status of `identical` or `behind` with no `ahead_by` commits indicates the branch is fully merged into the default branch, or you can check for a merged pull request via the pulls API."
+  },
+  {
+   "id": "gh-02",
+   "vendor": "github",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 0.87,
+   "tokens": 240,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nGitHub\u2019s REST API has \u201cList pull requests associated with a commit\u201d (`GET /repos/{owner}/{repo}/commits/{commit_sha}/pulls`), which returns the associated PRs and their descriptions (`body`)."
+  },
+  {
+   "id": "gh-03",
+   "vendor": "github",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 1.06,
+   "tokens": 72,
+   "model": "glm-5p3-flash",
+   "reply": "ANSWER: YES\n\nThe REST endpoint `GET /repos/{owner}/{repo}/readme` returns the README rendered as HTML when you send the media type `application/vnd.github.html+json` in the Accept header."
+  },
+  {
+   "id": "gh-04",
+   "vendor": "github",
+   "known": "unclear",
+   "said": null,
+   "seconds": 2.91,
+   "tokens": 2500,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": ""
+  },
+  {
+   "id": "gh-05",
+   "vendor": "github",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 1.03,
+   "tokens": 257,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES \u2014 GitHub REST API supports ETag/If-None-Match conditional requests, and 304 Not Modified responses do not count against your primary rate limit."
+  },
+  {
+   "id": "gh-06",
+   "vendor": "github",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 1.65,
+   "tokens": 75,
+   "model": "glm-5p3-flash",
+   "reply": "ANSWER: YES\n\nThe GitHub REST API supports fetching a specific attempt of a workflow run via `GET /repos/{owner}/{repo}/actions/runs/{run_id}/attempts/{attempt_number}`, which returns the run details for that attempt."
+  },
+  {
+   "id": "gh-07",
+   "vendor": "github",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 0.81,
+   "tokens": 321,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES \u2014 GitHub\u2019s REST API exposes `GET /repos/{owner}/{repo}/issues/{issue_number}/timeline`, which returns cross-referenced, labeled, and other timeline events."
+  },
+  {
+   "id": "gh-08",
+   "vendor": "github",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 1.9,
+   "tokens": 1144,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nGitHub\u2019s issue timeline API (REST timeline events or GraphQL `timelineItems`) exposes cross-referenced/connected events whose source is a pull request, so you can identify PRs linked to the issue."
+  },
+  {
+   "id": "gh-09",
+   "vendor": "github",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 1.03,
+   "tokens": 452,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nGitHub\u2019s REST API separates inline review comments (`/repos/{owner}/{repo}/pulls/{pull_number}/comments`) from conversation comments (`/repos/{owner}/{repo}/issues/{issue_number}/comments`), so empty PR comments usually mean you\u2019re querying the wrong endpoint or there are no comments of that type."
+  },
+  {
+   "id": "gh-10",
+   "vendor": "github",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 1.72,
+   "tokens": 989,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nGitHub exposes `mergeable` on the individual pull request endpoint (and GraphQL), and `null`/`UNKNOWN` just means mergeability hasn\u2019t been computed yet, so retry/poll until it returns a non-null value."
+  },
+  {
+   "id": "gh-11",
+   "vendor": "github",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 0.82,
+   "tokens": 128,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nThe Git Data API's \"Get a tag\" endpoint (`GET /repos/{owner}/{repo}/git/tags/{tag_sha}`) returns the annotated tag object, including its `message` field."
+  },
+  {
+   "id": "gh-12",
+   "vendor": "github",
+   "known": "no",
+   "said": "no",
+   "seconds": 0.97,
+   "tokens": 35,
+   "model": "glm-5p3-flash",
+   "reply": "ANSWER: NO\n\nThe GitHub search API caps all search result sets at 1,000 total results (pages beyond that return an error), regardless of paging."
+  },
+  {
+   "id": "gh-13",
+   "vendor": "github",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 0.79,
+   "tokens": 193,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nGitHub\u2019s repository statistics endpoints return 202 while stats are still being computed and 204 when there is no data, so you can distinguish them and retry until the stats are available."
+  },
+  {
+   "id": "gh-14",
+   "vendor": "github",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 0.68,
+   "tokens": 116,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nGitHub's REST API supports fetching a pull request as a plain unified diff by requesting the pull endpoint with the `application/vnd.github.v3.diff` media type (or using the `.diff` URL)."
+  },
+  {
+   "id": "gh-15",
+   "vendor": "github",
+   "known": "unclear",
+   "said": "no",
+   "seconds": 0.81,
+   "tokens": 99,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: NO\nGitHub's API exposes branch refs and their latest commit, but it does not provide a branch creation timestamp."
+  },
+  {
+   "id": "gh-16",
+   "vendor": "github",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 1.39,
+   "tokens": 770,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nGitHub\u2019s GraphQL API exposes `bodyHTML` on issues, returning rendered HTML with links resolved, while REST issue endpoints only return the raw body."
+  },
+  {
+   "id": "gh-17",
+   "vendor": "github",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 0.68,
+   "tokens": 207,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES. The GitHub REST API\u2019s pull request object includes `merge_commit_sha`, which is populated after the PR is merged."
+  },
+  {
+   "id": "gh-18",
+   "vendor": "github",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 0.64,
+   "tokens": 102,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nGitHub's REST API exposes a public global security advisories endpoint that supports filtering by ecosystem via the `ecosystem` query parameter."
+  },
+  {
+   "id": "gh-19",
+   "vendor": "github",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 1.14,
+   "tokens": 691,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nUse the GitHub REST endpoint `GET /repos/{owner}/{repo}/actions/jobs/{job_id}/logs` with a token that has `actions:read`; it returns a short-lived redirect URL to download the job log, including for public repos."
+  },
+  {
+   "id": "gh-20",
+   "vendor": "github",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 0.66,
+   "tokens": 99,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nGitHub's REST API supports the X-GitHub-Api-Version request header to select a specific API version, such as 2022-11-28."
+  },
+  {
+   "id": "gh-21",
+   "vendor": "github",
+   "known": "yes",
+   "said": "yes",
+   "seconds": 0.76,
+   "tokens": 90,
+   "model": "deepseek-v4p1-flash-1214-ultrafast",
+   "reply": "ANSWER: YES\nGitHub's GraphQL API exposes `PullRequest.closingIssuesReferences`, which returns the issues that the pull request will close."
+  },
+  {
+   "id": "gh-22",
+   "vendor": "github",
+   "known": "no",
+   "said": "no",
+   "seconds": 1.06,
+   "tokens": 41,
+   "model": "glm-5p3-flash",
+   "reply": "ANSWER: NO\n\nThe GitHub API only returns private/concealed organisation members to authenticated requests made by someone with organisation membership and admin permissions, so an outsider's request will not include them."
+  }
+ ]
+}

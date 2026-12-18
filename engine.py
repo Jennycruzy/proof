@@ -23,6 +23,10 @@ EXEC_TIMEOUT = 25
 RACE_DEADLINE = 40          # seconds from the start of a race until it stops waiting
 QUORUM = 2
 MAX_TOKENS = 2500
+# A NO whose evidence is an access or sign-in refusal is about the key, not the feature: it never counts as NO.
+AUTH_REFUSAL = re.compile(r"(?i)\b401\b|unauthori[sz]ed|authenticat|must have access|access .{0,40}restricted|"
+                          r"requires? (a )?(token|login|authentication)|personal access token|not included in|"
+                          r"this endpoint is not included|insufficient (scope|permission)|missing (the )?scope")
 RELAY_TAG = "[proof-relay]"  # starts every refusal the key relay itself makes
 RETRY_AFTER_CAP = 8         # longest we wait before the one retry after a 429
 # The side-by-side "slow" lane is an estimate, not a second run: the winning lanes' own token
@@ -376,6 +380,9 @@ class Race:
             relay_refused = v in ("NO", "BLOCKED") and (RELAY_TAG in out or refused > 0)
             if relay_refused:  # our own relay said no (path, cap or key): that says nothing about the platform
                 v = None
+            auth_no = v == "NO" and bool(AUTH_REFUSAL.search(evidence or ""))
+            if auth_no:  # the platform refused this key; whether the feature exists is not shown by that
+                v = None
             await self._ev("run_done", lane=li, attempt=attempt, secs=round(es, 2), rc=rc,
                            verdict=v, evidence=evidence, out=out[-1500:])
             if v and not self.done.is_set():
@@ -397,7 +404,10 @@ class Race:
                 continue
             why = ("That refusal came from our own relay, not from the platform, so it proves nothing about the "
                    "platform. Use only the base URLs and paths from the facts, and make fewer calls.\n"
-                   if relay_refused else "")
+                   if relay_refused else
+                   "That refusal is about access or sign-in for this key, not a missing feature. If your call was "
+                   "right, print VERDICT: BLOCKED with the server's exact words instead of NO.\n"
+                   if auth_no else "")
             msgs += [{"role": "assistant", "content": rep.text},
                      {"role": "user", "content": why + "It failed:\n" + out[-1800:] + "\nFix the script. Output only the full corrected code."}]
         await self._ev("lane_out", lane=li)

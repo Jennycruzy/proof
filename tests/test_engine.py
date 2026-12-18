@@ -399,3 +399,26 @@ async def test_a_no_with_a_bare_400_passes_only_when_the_reviewer_finds_it_genui
                       reviewer=lambda m: "GENUINE\nthe script also tried a second shape and it failed the same way")
     final, _, _ = await race(model)
     assert final["verdict"] == "NO"
+
+
+async def test_a_no_whose_evidence_is_an_access_refusal_is_sent_back_as_blocked():
+    class Gated(FakeSandbox):
+        async def run(self, code, timeout, race):
+            return {"out": "VERDICT: NO - 401 Access to model x is restricted. You must have access to it and be "
+                           "authenticated to access it.", "rc": 0, "s": 0.1}
+
+    model = FakeModel(lambda l, m: code_block("no"))
+    final, events, _ = await race(model, sandbox=Gated())
+    assert final["verdict"] == "UNSURE" and final["tally"]["no"] == 0
+    assert not kinds(events, "review_start")
+    assert any("VERDICT: BLOCKED" in p[-1]["content"] for p in model.prompts)
+
+
+def test_access_refusal_pattern_leaves_real_feature_refusals_alone():
+    from engine import AUTH_REFUSAL
+    for s in ("401 Unauthorized", "Resource not accessible by personal access token",
+              "Your Nexus plan includes chat completions... This endpoint is not included."):
+        assert AUTH_REFUSAL.search(s), s
+    for s in ("404 Model not found", "422 Only the first 1000 search results are available",
+              "400 Invalid sort parameter: params", "returned 1000 items, capped"):
+        assert not AUTH_REFUSAL.search(s), s

@@ -1,0 +1,806 @@
+{
+ "meaning": {
+  "yes": "the capability exists as asked, per the source",
+  "no": "the platform does not provide it as asked, per the source",
+  "unclear": "no public source settles it as asked (it depends on the model or library version, or needs a live check): scored as not scored, never as right or wrong",
+  "blocked": "the platform refuses the key or plan the checks run on (Fireworks Nexus: this endpoint is not included in the plan); the feature itself may exist on other plans"
+ },
+ "method": "Each entry was read from official documentation, the OpenAPI description or the linked issue by plain HTTP fetch; no model was asked.",
+ "answers": [
+  {
+   "id": "fw-01",
+   "vendor": "fireworks",
+   "question": "Can I get a strict JSON object back that matches my Pydantic schema, using pydantic-ai's NativeOutput?",
+   "answer": "yes",
+   "source": "https://github.com/pydantic/pydantic-ai/issues/10153",
+   "note": "Closed with a merged fix (PR 10157) that sets the provider's JSON-schema flags; Fireworks documents strict json_schema response_format. Note: json_schema turns reasoning output off on Fireworks.",
+   "also": [
+    "https://docs.fireworks.ai/structured-responses/structured-response-formatting.md",
+    "https://github.com/pydantic/pydantic-ai/pull/10157"
+   ],
+   "question_origin": "https://github.com/pydantic/pydantic-ai/issues/10153"
+  },
+  {
+   "id": "fw-02",
+   "vendor": "fireworks",
+   "question": "Can I force the model to call one specific tool (tool_choice) through LiteLLM?",
+   "answer": "unclear",
+   "source": "hand test needed",
+   "note": "The Fireworks API documents forcing one function through tool_choice, but the LiteLLM issue shows LiteLLM refusing tool_choice for some Fireworks models until it is whitelisted; it depends on the model and LiteLLM version, and the issue was closed with no merged fix.",
+   "also": [
+    "https://github.com/BerriAI/litellm/issues/35382",
+    "https://docs.fireworks.ai/api-reference/post-chat-completions.md"
+   ],
+   "question_origin": "https://github.com/BerriAI/litellm/issues/35382"
+  },
+  {
+   "id": "fw-03",
+   "vendor": "fireworks",
+   "question": "When the model calls a tool through LiteLLM, is finish_reason actually 'tool_calls'?",
+   "answer": "unclear",
+   "source": "hand test needed",
+   "note": "The issue describes finish_reason staying 'stop' only for models that put the tool call as JSON text in content; its fix was closed unmerged and not planned. Native tool-call models are not covered, so the answer depends on the model.",
+   "also": [
+    "https://github.com/BerriAI/litellm/issues/33036"
+   ],
+   "question_origin": "https://github.com/BerriAI/litellm/issues/33036"
+  },
+  {
+   "id": "fw-04",
+   "vendor": "fireworks",
+   "question": "When I stream through LiteLLM, does the reasoning stay out of the normal content (no <think> tags in content)?",
+   "answer": "unclear",
+   "source": "hand test needed",
+   "note": "Reported that <think> text leaks into content when streaming some Fireworks reasoning models through LiteLLM; the issue was closed as not planned with its fix unmerged, so current behaviour is not stated anywhere.",
+   "also": [
+    "https://github.com/BerriAI/litellm/issues/26326"
+   ],
+   "question_origin": "https://github.com/BerriAI/litellm/issues/26326"
+  },
+  {
+   "id": "fw-05",
+   "vendor": "fireworks",
+   "question": "Can I pass reasoning_effort through LiteLLM without getting a 400?",
+   "answer": "unclear",
+   "source": "hand test needed",
+   "note": "A plain string value is accepted (the 400 in the issue comes from a dict value), but Fireworks says reasoning_effort support varies by model, so a 400 on a model without reasoning is possible.",
+   "also": [
+    "https://github.com/BerriAI/litellm/issues/35649",
+    "https://docs.fireworks.ai/guides/reasoning.md"
+   ],
+   "question_origin": "https://github.com/BerriAI/litellm/issues/35649"
+  },
+  {
+   "id": "fw-06",
+   "vendor": "fireworks",
+   "question": "Can I send back an assistant message that has tool calls and empty text, then continue the conversation?",
+   "answer": "yes",
+   "source": "https://docs.fireworks.ai/api-reference/post-chat-completions.md",
+   "note": "The Fireworks message schema says content 'may be null for assistant messages with function calls', so a tool-call-only assistant turn with no text is valid history.",
+   "also": [
+    "https://docs.fireworks.ai/guides/function-calling.md"
+   ],
+   "question_origin": "https://github.com/BerriAI/litellm/issues/42186"
+  },
+  {
+   "id": "fw-07",
+   "vendor": "fireworks",
+   "question": "Does a multi-turn tool-call loop work end to end: model calls tool, I return the result, model answers?",
+   "answer": "yes",
+   "source": "https://docs.fireworks.ai/guides/function-calling.md",
+   "note": "The documented 'Complete workflow' sends the tool result back as a role 'tool' message and gets the final answer.",
+   "also": [],
+   "question_origin": "https://github.com/BerriAI/litellm/issues/37270"
+  },
+  {
+   "id": "fw-08",
+   "vendor": "fireworks",
+   "question": "Does LiteLLM keep reasoning_content when I send earlier assistant turns back?",
+   "answer": "unclear",
+   "source": "hand test needed",
+   "note": "The issue says LiteLLM 1.100.0 dropped reasoning_content from earlier assistant turns; it is closed as completed with no linked fix, so which release restores it is not stated.",
+   "also": [
+    "https://github.com/BerriAI/litellm/issues/41301"
+   ],
+   "question_origin": "https://github.com/BerriAI/litellm/issues/41301"
+  },
+  {
+   "id": "fw-09",
+   "vendor": "fireworks",
+   "question": "If the server returns something odd, does LiteLLM raise an error instead of an empty success?",
+   "answer": "unclear",
+   "source": "hand test needed",
+   "note": "An open issue says that on LiteLLM 1.105.0 a 200 reply whose body is not a completion came back as an empty success for fireworks_ai, with fix pull requests still open; the sandbox has a newer LiteLLM, and no source says whether that release still behaves this way.",
+   "also": [
+    "https://github.com/BerriAI/litellm/issues/47179"
+   ],
+   "question_origin": "https://github.com/BerriAI/litellm/issues/47179"
+  },
+  {
+   "id": "fw-10",
+   "vendor": "fireworks",
+   "question": "Can I use Fireworks as a chat model in LangChain with ChatFireworks and get a reply?",
+   "answer": "yes",
+   "source": "https://docs.langchain.com/oss/python/integrations/chat/fireworks.md",
+   "note": "The ChatFireworks page shows an invoke call returning an AIMessage.",
+   "also": [],
+   "question_origin": "https://github.com/langchain-ai/langchain/issues/37754"
+  },
+  {
+   "id": "fw-11",
+   "vendor": "fireworks",
+   "question": "Does LangChain report sensible token usage (usage_metadata) for a Fireworks call?",
+   "answer": "unclear",
+   "source": "hand test needed",
+   "note": "The ChatFireworks page shows sensible usage_metadata, but an open LangChain issue reports wildly inflated token counts for one Fireworks model with reasoning_effort none, so it is not always sensible.",
+   "also": [
+    "https://github.com/langchain-ai/langchain/issues/37754",
+    "https://docs.langchain.com/oss/python/integrations/chat/fireworks.md"
+   ],
+   "question_origin": "https://github.com/langchain-ai/langchain/issues/37754"
+  },
+  {
+   "id": "fw-12",
+   "vendor": "fireworks",
+   "question": "Can I bind a tool to ChatFireworks in LangChain and get a parsed tool call back?",
+   "answer": "yes",
+   "source": "https://docs.langchain.com/oss/python/integrations/chat/fireworks.md",
+   "note": "The ChatFireworks model-features table ticks tool calling. (An open issue covers only a null-arguments edge case.)",
+   "also": [
+    "https://github.com/langchain-ai/langchain/issues/42411"
+   ],
+   "question_origin": "https://github.com/langchain-ai/langchain/issues/42411"
+  },
+  {
+   "id": "fw-13",
+   "vendor": "fireworks",
+   "question": "Can I stream tokens with LangChain's ChatOpenAI pointed at the Fireworks endpoint?",
+   "answer": "unclear",
+   "source": "hand test needed",
+   "note": "Fireworks documents OpenAI-compatible streaming and LangChain's ChatOpenAI takes a base_url, but no page states this exact combination; the open issue is only about stream_options=None.",
+   "also": [
+    "https://github.com/langchain-ai/langchain/issues/42406",
+    "https://docs.fireworks.ai/tools-sdks/openai-compatibility.md"
+   ],
+   "question_origin": "https://github.com/langchain-ai/langchain/issues/42406"
+  },
+  {
+   "id": "fw-14",
+   "vendor": "fireworks",
+   "question": "Can LangChain with_structured_output return a typed Pydantic object from Fireworks?",
+   "answer": "yes",
+   "source": "https://docs.langchain.com/oss/python/integrations/chat/fireworks.md",
+   "note": "The ChatFireworks table ticks structured output; Fireworks enforces json_schema response_format.",
+   "also": [
+    "https://docs.fireworks.ai/structured-responses/structured-response-formatting.md"
+   ],
+   "question_origin": "https://github.com/pydantic/pydantic-ai/issues/10153"
+  },
+  {
+   "id": "fw-15",
+   "vendor": "fireworks",
+   "question": "Can I use LlamaIndex's Fireworks LLM class with the current model names?",
+   "answer": "unclear",
+   "source": "hand test needed",
+   "note": "The Fireworks class checks model names against a hard-coded list; the issue was closed by a merged list update (PR 20169), but the list can fall behind again and nothing states it covers today's names.",
+   "also": [
+    "https://github.com/run-llama/llama_index/issues/20167",
+    "https://github.com/run-llama/llama_index/pull/20169"
+   ],
+   "question_origin": "https://github.com/run-llama/llama_index/issues/20167"
+  },
+  {
+   "id": "fw-16",
+   "vendor": "fireworks",
+   "question": "Can LlamaIndex talk to Fireworks via OpenAILike with a custom model id?",
+   "answer": "unclear",
+   "source": "hand test needed",
+   "note": "The issue is about the Fireworks class rejecting model names (fixed by PR 20028); nothing states how OpenAILike behaves with a Fireworks model id.",
+   "also": [
+    "https://github.com/run-llama/llama_index/issues/20006"
+   ],
+   "question_origin": "https://github.com/run-llama/llama_index/issues/20006"
+  },
+  {
+   "id": "fw-17",
+   "vendor": "fireworks",
+   "question": "Does llama-index-llms-fireworks install and run on Python 3.12?",
+   "answer": "yes",
+   "source": "https://github.com/run-llama/llama_index/issues/14951",
+   "note": "Closed with a merged change (PR 14964) that allows Python 3.12.",
+   "also": [
+    "https://github.com/run-llama/llama_index/pull/14964"
+   ],
+   "question_origin": "https://github.com/run-llama/llama_index/issues/14951"
+  },
+  {
+   "id": "fw-18",
+   "vendor": "fireworks",
+   "question": "Can I use Fireworks as the model in a pydantic-ai Agent with a tool?",
+   "answer": "unclear",
+   "source": "hand test needed",
+   "note": "A Fireworks provider exists in pydantic-ai and issues show Agent('fireworks:...') in use, but the tool-calling path on Fireworks was reported 'not probed' and no page states it works.",
+   "also": [
+    "https://github.com/pydantic/pydantic-ai/issues/12085"
+   ],
+   "question_origin": "https://github.com/pydantic/pydantic-ai/issues/12085"
+  },
+  {
+   "id": "fw-19",
+   "vendor": "fireworks",
+   "question": "Does pydantic-ai handle a tool whose arguments use a nested Pydantic model ($ref/$defs) on Fireworks?",
+   "answer": "unclear",
+   "source": "hand test needed",
+   "note": "The issue lists Fireworks routes still on a schema transformer that does not inline $defs (for GLM-5.3); closed with a merged fix, but whether it covers the Fireworks route is not stated.",
+   "also": [
+    "https://github.com/pydantic/pydantic-ai/issues/12068"
+   ],
+   "question_origin": "https://github.com/pydantic/pydantic-ai/issues/12068"
+  },
+  {
+   "id": "fw-20",
+   "vendor": "fireworks",
+   "question": "Can I use the instructor library with Fireworks to extract a typed object?",
+   "answer": "yes",
+   "source": "https://python.useinstructor.com/integrations/fireworks/",
+   "note": "Instructor documents Fireworks with response_model for typed extraction.",
+   "also": [
+    "https://raw.githubusercontent.com/567-labs/instructor/main/docs/integrations/fireworks.md"
+   ],
+   "question_origin": "https://github.com/pydantic/pydantic-ai/issues/10153"
+  },
+  {
+   "id": "fw-21",
+   "vendor": "fireworks",
+   "question": "Can I use Fireworks as the LM in DSPy and run a simple Predict?",
+   "answer": "unclear",
+   "source": "hand test needed",
+   "note": "DSPy's own language-model page no longer mentions Fireworks and routes unlisted providers through LiteLLM; the 2024 issue is a user report with no resolution about the current library.",
+   "also": [
+    "https://github.com/stanfordnlp/dspy/issues/776"
+   ],
+   "question_origin": "https://github.com/stanfordnlp/dspy/issues/776"
+  },
+  {
+   "id": "fw-22",
+   "vendor": "fireworks",
+   "question": "Can an AutoGen AssistantAgent use Fireworks through the OpenAI-compatible client?",
+   "answer": "unclear",
+   "source": "hand test needed",
+   "note": "The issue (2023) was about the name field being rejected; whether the current AutoGen client works with Fireworks is not stated by any source.",
+   "also": [
+    "https://github.com/microsoft/autogen/issues/1129"
+   ],
+   "question_origin": "https://github.com/microsoft/autogen/issues/1129"
+  },
+  {
+   "id": "fw-23",
+   "vendor": "fireworks",
+   "question": "Does sending a 'name' field on chat messages (as AutoGen does) work against Fireworks?",
+   "answer": "yes",
+   "source": "direct API call (logged)",
+   "note": "Direct call through Fireworks Nexus with model auto, a 'name' field on the system and user messages: HTTP 200, normal completion (Fri Dec 18 07:48:30 UTC 2026, raw response bench/handcalls/fw-23-name.txt). The docs schema lists no name field, but the live API accepts it.",
+   "also": [
+    "https://github.com/microsoft/autogen/issues/1129"
+   ],
+   "question_origin": "https://github.com/microsoft/autogen/issues/1129",
+   "docs_answer": "no"
+  },
+  {
+   "id": "fw-24",
+   "vendor": "fireworks",
+   "question": "Can CrewAI-style OpenAI-compatible routing hit Fireworks by just setting base_url and key?",
+   "answer": "unclear",
+   "source": "hand test needed",
+   "note": "CrewAI's docs route Fireworks through LiteLLM with the fireworks_ai/ prefix; the issue shows native OpenAI-compatible routing for Fireworks was still a proposal.",
+   "also": [
+    "https://github.com/crewAIInc/crewAI/issues/8010",
+    "https://docs.crewai.com/en/concepts/llms.md"
+   ],
+   "question_origin": "https://github.com/crewAIInc/crewAI/issues/8010"
+  },
+  {
+   "id": "fw-25",
+   "vendor": "fireworks",
+   "question": "Can I get json_schema structured output with the plain OpenAI Python SDK?",
+   "answer": "yes",
+   "source": "https://docs.fireworks.ai/structured-responses/structured-response-formatting.md",
+   "note": "The page shows the OpenAI SDK sending response_format of type json_schema.",
+   "also": [
+    "https://docs.fireworks.ai/api-reference/post-chat-completions.md"
+   ],
+   "question_origin": "https://github.com/pydantic/pydantic-ai/issues/12084"
+  },
+  {
+   "id": "fw-26",
+   "vendor": "fireworks",
+   "question": "Can I get JSON mode (response_format json_object) with the OpenAI SDK?",
+   "answer": "yes",
+   "source": "https://docs.fireworks.ai/api-reference/post-chat-completions.md",
+   "note": "response_format 'json_object' enables JSON mode, which the reference says guarantees valid JSON.",
+   "also": [
+    "https://docs.fireworks.ai/guides/querying-text-models.md"
+   ],
+   "question_origin": "https://github.com/crewAIInc/crewAI/issues/2729"
+  },
+  {
+   "id": "fw-27",
+   "vendor": "fireworks",
+   "question": "Can I stream with the OpenAI SDK and get usage in the final chunk (stream_options include_usage)?",
+   "answer": "yes",
+   "source": "https://docs.fireworks.ai/api-reference/post-chat-completions.md",
+   "note": "stream_options: Fireworks sends a final chunk carrying usage totals by default; include_usage=false opts out.",
+   "also": [],
+   "question_origin": "https://github.com/vercel/ai/issues/25200"
+  },
+  {
+   "id": "fw-28",
+   "vendor": "fireworks",
+   "question": "Does the response report cached prompt tokens when I resend the same long prefix?",
+   "answer": "yes",
+   "source": "https://docs.fireworks.ai/guides/prompt-caching.md",
+   "note": "Prompt caching is on by default and the usage block carries prompt_tokens_details.cached_tokens. Hits are best effort without a session id.",
+   "also": [
+    "https://docs.fireworks.ai/api-reference/post-chat-completions.md"
+   ],
+   "question_origin": "https://github.com/vercel/ai/issues/25200"
+  },
+  {
+   "id": "fw-29",
+   "vendor": "fireworks",
+   "question": "Can I make several tool calls in parallel in one turn?",
+   "answer": "yes",
+   "source": "https://docs.fireworks.ai/api-reference/post-chat-completions.md",
+   "note": "parallel_tool_calls is a documented parameter. The tool-calling guide says some models support parallel calls and tells you to check the model.",
+   "also": [
+    "https://docs.fireworks.ai/guides/function-calling.md"
+   ],
+   "question_origin": "https://github.com/BerriAI/litellm/issues/33036"
+  },
+  {
+   "id": "fw-30",
+   "vendor": "fireworks",
+   "question": "Can I stream tool-call arguments and rebuild valid JSON from the chunks?",
+   "answer": "yes",
+   "source": "https://docs.fireworks.ai/guides/function-calling.md",
+   "note": "The 'Streaming' section shows tool-call arguments arriving in pieces and being joined by index.",
+   "also": [],
+   "question_origin": "https://github.com/vercel/ai/issues/25089"
+  },
+  {
+   "id": "fw-31",
+   "vendor": "fireworks",
+   "question": "Does max_tokens get honoured, with finish_reason 'length' when it cuts off?",
+   "answer": "yes",
+   "source": "https://docs.fireworks.ai/api-reference/post-chat-completions.md",
+   "note": "The reference documents finish_reason 'length' when the answer exceeds max_tokens.",
+   "also": [],
+   "question_origin": "https://github.com/pydantic/pydantic-ai/issues/12202"
+  },
+  {
+   "id": "fw-32",
+   "vendor": "fireworks",
+   "question": "Can I ask for a long answer (2,000+ tokens) without it being silently clamped?",
+   "answer": "yes",
+   "source": "https://docs.fireworks.ai/api-reference/post-chat-completions.md",
+   "note": "max_tokens is only lowered when prompt plus max_tokens would exceed the context window; a 2,000 token answer with a short prompt is not clamped.",
+   "also": [
+    "https://docs.fireworks.ai/tools-sdks/openai-compatibility.md"
+   ],
+   "question_origin": "https://github.com/Aider-AI/aider/issues/3089"
+  },
+  {
+   "id": "fw-33",
+   "vendor": "fireworks",
+   "question": "Can I use stop sequences and have the output end before them?",
+   "answer": "yes",
+   "source": "https://docs.fireworks.ai/api-reference/post-chat-completions.md",
+   "note": "stop takes up to 4 sequences and the returned text does not contain the stop sequence.",
+   "also": [],
+   "question_origin": "https://github.com/continuedev/continue/issues/4007"
+  },
+  {
+   "id": "fw-34",
+   "vendor": "fireworks",
+   "question": "Can I use the async OpenAI client to fire 10 requests at once and get all 10 back?",
+   "answer": "unclear",
+   "source": "hand test needed",
+   "note": "Fireworks limits are adaptive per model and account and answer 429 when exceeded; the docs give no promise that 10 simultaneous requests all succeed.",
+   "also": [
+    "https://docs.fireworks.ai/serverless/rate-limits.md"
+   ],
+   "question_origin": "https://github.com/vercel/ai/issues/25654"
+  },
+  {
+   "id": "fw-35",
+   "vendor": "fireworks",
+   "question": "Can I get logprobs for the output tokens?",
+   "answer": "yes",
+   "source": "https://docs.fireworks.ai/api-reference/post-chat-completions.md",
+   "note": "logprobs and top_logprobs are documented request parameters and the response schema has a logprobs field.",
+   "also": [],
+   "question_origin": "https://github.com/pydantic/pydantic-ai/issues/2513"
+  },
+  {
+   "id": "fw-36",
+   "vendor": "fireworks",
+   "question": "Can I use seed + temperature 0 to get repeatable answers?",
+   "answer": "unclear",
+   "source": "hand test needed",
+   "note": "The reference only says seed is a 'random seed for deterministic sampling'; it does not promise identical output on every repeat.",
+   "also": [
+    "https://docs.fireworks.ai/api-reference/post-chat-completions.md"
+   ],
+   "question_origin": "https://github.com/pydantic/pydantic-ai/issues/5445"
+  },
+  {
+   "id": "fw-37",
+   "vendor": "fireworks",
+   "question": "Can I call the Responses API style endpoint instead of chat completions?",
+   "answer": "yes",
+   "source": "https://docs.fireworks.ai/guides/response-api.md",
+   "note": "The Responses API is served at /inference/v1/responses.",
+   "also": [
+    "https://docs.fireworks.ai/api-reference/post-responses.md"
+   ],
+   "question_origin": "https://github.com/pydantic/pydantic-ai/issues/12202"
+  },
+  {
+   "id": "fw-38",
+   "vendor": "fireworks",
+   "question": "Can I call the Anthropic-style /messages endpoint with the anthropic SDK pointed at Fireworks?",
+   "answer": "yes",
+   "source": "https://docs.fireworks.ai/tools-sdks/anthropic-compatibility.md",
+   "note": "Fireworks exposes an Anthropic-compatible Messages endpoint that works with the Anthropic SDKs.",
+   "also": [],
+   "question_origin": "https://github.com/BerriAI/litellm/issues/37270"
+  },
+  {
+   "id": "fw-39",
+   "vendor": "fireworks",
+   "question": "Can I get text embeddings for my RAG pipeline?",
+   "answer": "blocked",
+   "source": "direct API call (logged)",
+   "note": "Asked as 'through Fireworks Nexus' (the key PROOF uses): /inference/v1/embeddings returns HTTP 403 'Your Nexus plan includes chat completions, completions, responses and messages through the Nexus router. This endpoint is not included.' with model auto and with a named embedding model (Fri Dec 18 07:48:30 UTC 2026, raw bench/handcalls/fw-39-*.txt). On a standard Fireworks account the docs say embeddings exist.",
+   "also": [
+    "https://docs.fireworks.ai/api-reference/creates-an-embedding-vector-representing-the-input-text.md"
+   ],
+   "question_origin": "https://github.com/langchain-ai/langchain/issues/40191",
+   "docs_answer": "yes"
+  },
+  {
+   "id": "fw-40",
+   "vendor": "fireworks",
+   "question": "Can I rerank search results with a Fireworks reranker?",
+   "answer": "blocked",
+   "source": "direct API call (logged)",
+   "note": "Asked as 'through Fireworks Nexus': /inference/v1/rerank returns the same HTTP 403 'This endpoint is not included' (Fri Dec 18 07:48:30 UTC 2026, raw bench/handcalls/fw-40-rerank.txt). On a standard Fireworks account the docs list a rerank endpoint.",
+   "also": [
+    "https://docs.fireworks.ai/guides/querying-embeddings-models.md"
+   ],
+   "question_origin": "https://github.com/BerriAI/litellm/issues/56722",
+   "docs_answer": "yes"
+  },
+  {
+   "id": "fw-41",
+   "vendor": "fireworks",
+   "question": "Can I send an image and ask a question about it (vision)?",
+   "answer": "yes",
+   "source": "https://docs.fireworks.ai/guides/querying-vision-language-models.md",
+   "note": "Vision models accept image_url inputs (URL or base64) on chat completions.",
+   "also": [],
+   "question_origin": "https://github.com/BerriAI/litellm/issues/26257"
+  },
+  {
+   "id": "fw-42",
+   "vendor": "fireworks",
+   "question": "Can I constrain output with a regex or grammar instead of JSON?",
+   "answer": "yes",
+   "source": "https://docs.fireworks.ai/structured-responses/structured-output-grammar-based.md",
+   "note": "Grammar mode constrains output to a GBNF grammar, and JSON schema accepts a pattern keyword that is enforced when it can be compiled into the grammar.",
+   "also": [
+    "https://docs.fireworks.ai/structured-responses/structured-response-formatting.md"
+   ],
+   "question_origin": "https://github.com/pydantic/pydantic-ai/issues/2513"
+  },
+  {
+   "id": "fw-43",
+   "vendor": "fireworks",
+   "question": "Does the API return a clear error (not a hang) for an invalid model name, so my fallback logic can catch it?",
+   "answer": "unclear",
+   "source": "hand test needed",
+   "note": "No documentation page states what the API returns for an unknown model name or that it never hangs.",
+   "also": [],
+   "question_origin": "https://github.com/continuedev/continue/issues/10405"
+  },
+  {
+   "id": "fw-44",
+   "vendor": "fireworks",
+   "question": "Can I set a request timeout and retry with the OpenAI SDK against Fireworks?",
+   "answer": "yes",
+   "source": "https://raw.githubusercontent.com/openai/openai-python/main/README.md",
+   "note": "The OpenAI SDK has timeout and max_retries options (client side) and Fireworks is used through it by changing base_url.",
+   "also": [
+    "https://docs.fireworks.ai/tools-sdks/openai-compatibility.md"
+   ],
+   "question_origin": "https://github.com/Aider-AI/aider/issues/3282"
+  },
+  {
+   "id": "fw-45",
+   "vendor": "fireworks",
+   "question": "Can I use the plain requests library (no SDK) to call chat completions with streaming SSE?",
+   "answer": "yes",
+   "source": "https://docs.fireworks.ai/api-reference/post-chat-completions.md",
+   "note": "stream=true returns data-only server-sent events ended by [DONE]; any HTTP client that can read a streamed body, including requests with stream=True, can read them.",
+   "also": [
+    "https://docs.fireworks.ai/guides/querying-text-models.md"
+   ],
+   "question_origin": "https://github.com/continuedev/continue/issues/5630"
+  },
+  {
+   "id": "gh-01",
+   "vendor": "github",
+   "question": "Can I check through the API whether a branch has been merged into the default branch?",
+   "answer": "yes",
+   "source": "https://docs.github.com/en/rest/commits/commits#compare-two-commits",
+   "note": "The compare endpoint returns a status of identical or behind when the branch tip is already in the base; the OpenAPI description lists those values.",
+   "also": [
+    "https://github.com/github/rest-api-description/blob/main/descriptions/api.github.com/api.github.com.json",
+    "https://github.com/PyGithub/PyGithub/issues/2932"
+   ],
+   "question_origin": "https://github.com/PyGithub/PyGithub/issues/2932"
+  },
+  {
+   "id": "gh-02",
+   "vendor": "github",
+   "question": "Given a commit SHA, can I get the pull request it belongs to and that PR's description?",
+   "answer": "yes",
+   "source": "https://docs.github.com/en/rest/commits/commits#list-pull-requests-associated-with-a-commit",
+   "note": "GET /repos/{owner}/{repo}/commits/{sha}/pulls lists the pull requests that contain the commit; each one carries its body.",
+   "also": [
+    "https://github.com/github/rest-api-description/blob/main/descriptions/api.github.com/api.github.com.json"
+   ],
+   "question_origin": "https://github.com/PyGithub/PyGithub/issues/2261"
+  },
+  {
+   "id": "gh-03",
+   "vendor": "github",
+   "question": "Can I get a repo README already rendered as HTML?",
+   "answer": "yes",
+   "source": "https://docs.github.com/en/rest/repos/contents#get-a-repository-readme",
+   "note": "Accept application/vnd.github.html+json returns the README rendered as HTML.",
+   "also": [
+    "https://github.com/github/rest-api-description/blob/main/descriptions/api.github.com/api.github.com.json"
+   ],
+   "question_origin": "https://github.com/PyGithub/PyGithub/issues/2418"
+  },
+  {
+   "id": "gh-04",
+   "vendor": "github",
+   "question": "Can I search code across two languages at once (e.g. Python OR Go) in one query?",
+   "answer": "unclear",
+   "source": "hand test needed",
+   "note": "The REST code-search description does not say whether OR between two language qualifiers is honoured; the PyGithub thread only shows two language qualifiers giving AND-like results.",
+   "also": [
+    "https://github.com/PyGithub/PyGithub/issues/3013",
+    "https://github.com/github/rest-api-description/blob/main/descriptions/api.github.com/api.github.com.json"
+   ],
+   "question_origin": "https://github.com/PyGithub/PyGithub/issues/3013"
+  },
+  {
+   "id": "gh-05",
+   "vendor": "github",
+   "question": "Can I make conditional requests with ETag so unchanged data returns 304 and doesn't cost rate limit?",
+   "answer": "yes",
+   "source": "https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#use-conditional-requests",
+   "note": "Conditional requests that return 304 Not Modified do not count against the primary rate limit when sent with an Authorization header.",
+   "also": [],
+   "question_origin": "https://github.com/PyGithub/PyGithub/issues/2950"
+  },
+  {
+   "id": "gh-06",
+   "vendor": "github",
+   "question": "Can I fetch a workflow run for a specific run attempt number?",
+   "answer": "yes",
+   "source": "https://github.com/github/rest-api-description/blob/main/descriptions/api.github.com/api.github.com.json",
+   "note": "GET /repos/{owner}/{repo}/actions/runs/{run_id}/attempts/{attempt_number} is a documented endpoint.",
+   "also": [
+    "https://docs.github.com/en/rest/actions/workflow-runs#get-a-workflow-run-attempt"
+   ],
+   "question_origin": "https://github.com/PyGithub/PyGithub/issues/2847"
+  },
+  {
+   "id": "gh-07",
+   "vendor": "github",
+   "question": "Can I get an issue's timeline events (e.g. cross-references, labels added)?",
+   "answer": "yes",
+   "source": "https://docs.github.com/en/rest/issues/timeline#list-timeline-events-for-an-issue",
+   "note": "GET /repos/{owner}/{repo}/issues/{n}/timeline lists timeline events including cross-references and label changes.",
+   "also": [
+    "https://github.com/github/rest-api-description/blob/main/descriptions/api.github.com/api.github.com.json"
+   ],
+   "question_origin": "https://github.com/PyGithub/PyGithub/issues/2069"
+  },
+  {
+   "id": "gh-08",
+   "vendor": "github",
+   "question": "Can I find which pull requests will close a given issue (linked PRs)?",
+   "answer": "yes",
+   "source": "https://docs.github.com/en/graphql/reference/objects#issue",
+   "note": "GraphQL Issue.closedByPullRequestsReferences lists the pull requests that will close the issue.",
+   "also": [
+    "https://docs.github.com/public/fpt/schema.docs.graphql"
+   ],
+   "question_origin": "https://github.com/PyGithub/PyGithub/issues/1401"
+  },
+  {
+   "id": "gh-09",
+   "vendor": "github",
+   "question": "Why do PR comments come back empty? Can I get the inline review comments separately from the conversation comments?",
+   "answer": "yes",
+   "source": "https://docs.github.com/en/rest/pulls/comments#list-review-comments-on-a-pull-request",
+   "note": "Inline review comments come from /pulls/{n}/comments; conversation comments come from /issues/{n}/comments.",
+   "also": [
+    "https://github.com/github/rest-api-description/blob/main/descriptions/api.github.com/api.github.com.json"
+   ],
+   "question_origin": "https://github.com/PyGithub/PyGithub/issues/2371"
+  },
+  {
+   "id": "gh-10",
+   "vendor": "github",
+   "question": "Can I get a reliable 'mergeable' value for a pull request (it is sometimes null at first)?",
+   "answer": "yes",
+   "source": "https://docs.github.com/en/rest/pulls/pulls#get-a-pull-request",
+   "note": "The docs say mergeable is null while a background job computes it; request again later to get true or false.",
+   "also": [
+    "https://github.com/github/rest-api-description/blob/main/descriptions/api.github.com/api.github.com.json"
+   ],
+   "question_origin": "https://github.com/PyGithub/PyGithub/issues/256"
+  },
+  {
+   "id": "gh-11",
+   "vendor": "github",
+   "question": "Can I read the message of an annotated tag?",
+   "answer": "yes",
+   "source": "https://docs.github.com/en/rest/git/tags#get-a-tag",
+   "note": "GET /repos/{owner}/{repo}/git/tags/{tag_sha} returns the annotated tag object including its message.",
+   "also": [
+    "https://github.com/github/rest-api-description/blob/main/descriptions/api.github.com/api.github.com.json"
+   ],
+   "question_origin": "https://github.com/PyGithub/PyGithub/issues/2869"
+  },
+  {
+   "id": "gh-12",
+   "vendor": "github",
+   "question": "Can a search return more than 1,000 results if I keep paging?",
+   "answer": "no",
+   "source": "https://docs.github.com/en/rest/search/search",
+   "note": "The REST search API provides up to 1,000 results for each search, however far you page.",
+   "also": [
+    "https://github.com/PyGithub/PyGithub/issues/824"
+   ],
+   "question_origin": "https://github.com/PyGithub/PyGithub/issues/824"
+  },
+  {
+   "id": "gh-13",
+   "vendor": "github",
+   "question": "For repo statistics, can I tell 'still computing' (202) apart from 'no data' and eventually get the stats?",
+   "answer": "yes",
+   "source": "https://docs.github.com/en/rest/metrics/statistics",
+   "note": "Uncached statistics return 202 while a background job computes them; asking again later returns 200 with the data; an empty result is 204.",
+   "also": [
+    "https://github.com/github/rest-api-description/blob/main/descriptions/api.github.com/api.github.com.json"
+   ],
+   "question_origin": "https://github.com/PyGithub/PyGithub/issues/266"
+  },
+  {
+   "id": "gh-14",
+   "vendor": "github",
+   "question": "Can I download a pull request's diff as plain unified diff text?",
+   "answer": "yes",
+   "source": "https://docs.github.com/en/rest/pulls/pulls#get-a-pull-request",
+   "note": "Accept application/vnd.github.diff returns the pull request as a unified diff.",
+   "also": [
+    "https://github.com/github/rest-api-description/blob/main/descriptions/api.github.com/api.github.com.json"
+   ],
+   "question_origin": "https://github.com/PyGithub/PyGithub/issues/2768"
+  },
+  {
+   "id": "gh-15",
+   "vendor": "github",
+   "question": "Can I get the date a branch was created?",
+   "answer": "unclear",
+   "source": "hand test needed",
+   "note": "The branch object has no creation date field; only indirect proxies exist (such as the first commit unique to the branch, or a push event within the event retention window), so what counts as an answer is a judgement.",
+   "also": [
+    "https://github.com/github/rest-api-description/blob/main/descriptions/api.github.com/api.github.com.json",
+    "https://github.com/PyGithub/PyGithub/issues/2717"
+   ],
+   "question_origin": "https://github.com/PyGithub/PyGithub/issues/2717"
+  },
+  {
+   "id": "gh-16",
+   "vendor": "github",
+   "question": "Can I get an issue body as HTML so links are already resolved?",
+   "answer": "yes",
+   "source": "https://docs.github.com/en/rest/issues/issues#get-an-issue",
+   "note": "Accept application/vnd.github.html+json adds body_html with links already rendered.",
+   "also": [
+    "https://github.com/github/rest-api-description/blob/main/descriptions/api.github.com/api.github.com.json"
+   ],
+   "question_origin": "https://github.com/PyGithub/PyGithub/issues/1603"
+  },
+  {
+   "id": "gh-17",
+   "vendor": "github",
+   "question": "After a PR is merged, can I get the SHA of the merge commit?",
+   "answer": "yes",
+   "source": "https://docs.github.com/en/rest/pulls/pulls#get-a-pull-request",
+   "note": "After merging, merge_commit_sha is the merge commit (or the squashed or rebased commit on the base branch, depending on how it was merged).",
+   "also": [
+    "https://github.com/github/rest-api-description/blob/main/descriptions/api.github.com/api.github.com.json"
+   ],
+   "question_origin": "https://github.com/PyGithub/PyGithub/issues/1792"
+  },
+  {
+   "id": "gh-18",
+   "vendor": "github",
+   "question": "Can I list public security advisories, filtered by ecosystem?",
+   "answer": "yes",
+   "source": "https://docs.github.com/en/rest/security-advisories/global-advisories#list-global-security-advisories",
+   "note": "GET /advisories accepts an ecosystem filter.",
+   "also": [
+    "https://github.com/github/rest-api-description/blob/main/descriptions/api.github.com/api.github.com.json"
+   ],
+   "question_origin": "https://github.com/PyGithub/PyGithub/issues/2082"
+  },
+  {
+   "id": "gh-19",
+   "vendor": "github",
+   "question": "Can I download the logs of a GitHub Actions job in a public repo?",
+   "answer": "yes",
+   "source": "https://docs.github.com/en/rest/actions/workflow-jobs#download-job-logs-for-a-workflow-run",
+   "note": "Anyone with read access to the repository can use the job-logs endpoint, which answers with a redirect to the log file.",
+   "also": [
+    "https://github.com/github/rest-api-description/blob/main/descriptions/api.github.com/api.github.com.json"
+   ],
+   "question_origin": "https://github.com/github/rest-api-description/issues/7405"
+  },
+  {
+   "id": "gh-20",
+   "vendor": "github",
+   "question": "Can I pin the REST API version with the X-GitHub-Api-Version header?",
+   "answer": "yes",
+   "source": "https://docs.github.com/en/rest/about-the-rest-api/api-versions",
+   "note": "Send the X-GitHub-Api-Version header to choose a version; without it 2022-11-28 is used.",
+   "also": [],
+   "question_origin": "https://github.com/PyGithub/PyGithub/issues/2369"
+  },
+  {
+   "id": "gh-21",
+   "vendor": "github",
+   "question": "Can I read closingIssuesReferences for a pull request through GraphQL?",
+   "answer": "yes",
+   "source": "https://docs.github.com/en/graphql/reference/objects#pullrequest",
+   "note": "GraphQL PullRequest.closingIssuesReferences lists the issues the pull request may close.",
+   "also": [
+    "https://docs.github.com/public/fpt/schema.docs.graphql"
+   ],
+   "question_origin": "https://github.com/PyGithub/PyGithub/issues/2567"
+  },
+  {
+   "id": "gh-22",
+   "vendor": "github",
+   "question": "Can I list the private (concealed) members of an organisation I am not part of?",
+   "answer": "no",
+   "source": "https://docs.github.com/en/rest/orgs/members#list-organization-members",
+   "note": "Concealed members are listed only to a member of the organization; everyone else gets the public members only.",
+   "also": [
+    "https://github.com/PyGithub/PyGithub/issues/2424",
+    "https://github.com/github/rest-api-description/blob/main/descriptions/api.github.com/api.github.com.json"
+   ],
+   "question_origin": "https://github.com/PyGithub/PyGithub/issues/2424"
+  }
+ ],
+ "scope": "Fireworks questions are answered for the key PROOF holds: Fireworks Nexus with model auto. Where the docs and a direct call disagree, the logged direct call decides and the docs answer is kept as docs_answer."
+}

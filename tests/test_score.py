@@ -91,3 +91,38 @@ def test_real_answers_file_shape_loads(tmp_path):
     p = tmp_path / "a.json"
     p.write_text(json.dumps({"answers": [{"id": "x", "vendor": "github", "question": "Q?", "answer": "yes", "source": "s"}]}))
     assert score.load_answers(p)[0]["answer"] == "yes"
+
+
+def test_blocked_is_right_only_on_a_question_whose_known_answer_is_blocked():
+    ans = ANS + [{"id": "fw-6", "vendor": "fireworks", "question": "Embeddings on this key?", "answer": "blocked", "source": "direct API call (logged)"}]
+    s = score.score(ans, [race("Embeddings on this key?", "BLOCKED", 3.0), race("Can I stream?", "BLOCKED", 3.0)])
+    fw = s["vendors"]["fireworks"]
+    assert fw["right"] == 1 and fw["wrong"] == 1 and fw["blocked"] == 2
+    assert s["total"]["blocked"] == 2
+    assert [w["id"] for w in s["wrong"]] == ["fw-1"] and s["wrong"][0]["said"] == "blocked"
+    assert "not on this key" in score.table(s)
+    s2 = score.score(ans, [race("Embeddings on this key?", "NO", 3.0)])
+    assert s2["total"]["wrong"] == 1 and "blocked" not in s2["total"]
+
+
+def test_the_not_on_this_key_column_exists_only_when_something_is_blocked():
+    s = score.score(ANS, [race("Can I stream?", "YES", 4.0, 15.0)])
+    assert "not on this key" not in score.table(s) and "not on this key" not in score.markdown(s)
+
+
+def test_markdown_comes_from_the_statistics():
+    s = score.score(ANS, [race("Can I stream?", "YES", 4.0, 15.0), race("Can I read keys?", "NO", 3.0), race("Depends on version?", "YES", 1.0)])
+    md = score.markdown(s)
+    lines = md.splitlines()
+    assert lines[0].startswith("| API | questions") and lines[1].startswith("|---")
+    assert any(l.startswith("| fireworks | 5 | 3 | 2 | 0 |") for l in lines)
+    assert lines[-1].startswith("2 of 2 scored answers right, 0 wrong. 7 real questions raced; 1 have no public source")
+
+
+def test_markdown_flag_prints_the_table(tmp_path, capsys):
+    ans = tmp_path / "a.json"
+    ans.write_text(json.dumps({"answers": ANS}))
+    res = tmp_path / "r.json"
+    res.write_text(json.dumps([race("Can I stream?", "YES", 4.0, 15.0)]))
+    assert score.main(["--answers", str(ans), "--results", str(res), "--markdown"]) == 0
+    assert capsys.readouterr().out.startswith("| API |")

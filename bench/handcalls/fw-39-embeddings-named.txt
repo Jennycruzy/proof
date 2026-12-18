@@ -1,0 +1,1 @@
+{"error":{"message":"Your Nexus plan includes chat completions, completions, responses and messages through the Nexus router. This endpoint is not included.","param":null,"code":"FORBIDDEN","type":"error"},"request_id":"embd-2880c91e72d14161aa719d46c4252658"} HTTP403

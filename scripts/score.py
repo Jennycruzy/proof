@@ -8,9 +8,10 @@ files (counts of runners per verdict and their times) or a plain list of
 {"question", "verdict", "seconds", "ghost_seconds"}.
 
 For every question in the answers file the newest race is used (unless --all is given). A race is
-  right       its YES/NO matches the known answer
-  wrong       its YES/NO is the opposite of the known answer
+  right       its YES/NO/BLOCKED matches the known answer (yes, no or blocked)
+  wrong       it said something else
   no verdict  the race ended without two runners agreeing
+"blocked" is the known answer when the platform refuses the key or plan the checks run on ("Not on this key").
 Questions whose known answer is "unclear" are never scored right or wrong, and questions with no race
 are counted as not run. The JSON written with --out is what /api/stats serves.
 """
@@ -79,19 +80,21 @@ def score(answers, races, use_all=False):
         v = vendors.setdefault(a["vendor"], blank())
         v["questions"] += 1
         got = by_q.get(norm(a["question"]), [])
-        got = [g for g in got if g["verdict"] in ("YES", "NO", "UNSURE")]
+        got = [g for g in got if g["verdict"] in ("YES", "NO", "BLOCKED", "UNSURE")]
         if not got:
             v["not_run"] += 1
             continue
         v["run"] += 1
-        if a["answer"] not in ("yes", "no"):
+        if a["answer"] not in ("yes", "no", "blocked"):
             v["not_scored"] += 1
             continue
         for g in (got if use_all else got[-1:]):
-            said = {"YES": "yes", "NO": "no"}.get(g["verdict"])
+            said = {"YES": "yes", "NO": "no", "BLOCKED": "blocked"}.get(g["verdict"])
             if said is None:
                 v["no_verdict"] += 1
                 continue
+            if said == "blocked":   # counted only when it happens, so a table without any has no such column
+                v["blocked"] = v.get("blocked", 0) + 1
             if said == a["answer"]:
                 v["right"] += 1
                 if g["seconds"] is not None:
@@ -107,9 +110,11 @@ def score(answers, races, use_all=False):
     for name, v in vendors.items():
         v["median_seconds"] = round(statistics.median(times[name]), 2) if times.get(name) else None
         v["median_slow_seconds"] = round(statistics.median(slow[name]), 1) if slow.get(name) else None
-        for k in total:
+        for k in blank():
             if k not in ("median_seconds", "median_slow_seconds"):
                 total[k] += v[k]
+        if v.get("blocked"):
+            total["blocked"] = total.get("blocked", 0) + v["blocked"]
     alltimes = [t for ts in times.values() for t in ts]
     allslow = [t for ts in slow.values() for t in ts]
     total["median_seconds"] = round(statistics.median(alltimes), 2) if alltimes else None
@@ -120,12 +125,35 @@ def score(answers, races, use_all=False):
             "vendors": vendors, "total": total, "wrong": wrong}
 
 
-def table(stats):
-    head = ("API", "questions", "run", "right", "wrong", "no verdict", "not scored", "median s", "within 8 s", "slow within 8 s")
-    rows = [head]
+def _rows(stats):
+    """Header and one row per API plus the total. The 'not on this key' column exists only when it is not zero."""
+    show = bool(stats["total"].get("blocked"))
+    head = ["API", "questions", "run", "right", "wrong", "no verdict"] + (["not on this key"] if show else []) + [
+        "not scored", "median s", "within 8 s", "slow within 8 s"]
+    rows = [tuple(head)]
     for name, v in list(stats["vendors"].items()) + [("all", stats["total"])]:
-        rows.append((name, v["questions"], v["run"], v["right"], v["wrong"], v["no_verdict"], v["not_scored"],
-                     "-" if v["median_seconds"] is None else v["median_seconds"], v["within_8s"], v["slow_within_8s"]))
+        rows.append(tuple([name, v["questions"], v["run"], v["right"], v["wrong"], v["no_verdict"]]
+                          + ([v.get("blocked", 0)] if show else [])
+                          + [v["not_scored"], "-" if v["median_seconds"] is None else v["median_seconds"],
+                             v["within_8s"], v["slow_within_8s"]]))
+    return rows
+
+
+def markdown(stats):
+    """The results as a markdown table, for the README. Every number comes from the statistics."""
+    rows = _rows(stats)
+    out = ["| " + " | ".join(rows[0]) + " |", "|" + "|".join(["---"] + ["---:"] * (len(rows[0]) - 1)) + "|"]
+    out += ["| " + " | ".join(str(c) for c in r) + " |" for r in rows[1:]]
+    t = stats["total"]
+    scored = t["right"] + t["wrong"]
+    out += ["", f"{t['right']} of {scored} scored answers right, {t['wrong']} wrong. {t['questions']} real questions raced; "
+            f"{t['not_scored']} have no public source to check against, so they are shown but not scored."]
+    return "\n".join(out)
+
+
+def table(stats):
+    rows = _rows(stats)
+    head = rows[0]
     w = [max(len(str(r[i])) for r in rows) for i in range(len(head))]
     lines = ["  ".join(str(c).ljust(w[i]) for i, c in enumerate(r)) for r in rows]
     return "\n".join(lines[:1] + ["-" * len(lines[0])] + lines[1:])
@@ -139,11 +167,17 @@ def main(argv=None):
     p.add_argument("--origin", default="bench", help="only races stored with this origin (database only)")
     p.add_argument("--all", action="store_true", help="count every race of a question, not only the newest")
     p.add_argument("--out", help="write the statistics JSON here")
+    p.add_argument("--markdown", action="store_true", help="print the results as a markdown table (for the README)")
     a = p.parse_args(argv)
     if bool(a.db) == bool(a.results):
         p.error("give exactly one of --db and --results")
     races = races_from_db(a.db, a.origin or None) if a.db else races_from_results(a.results)
     stats = score(load_answers(a.answers), races, a.all)
+    if a.markdown:
+        print(markdown(stats))
+        if a.out:
+            json.dump(stats, open(a.out, "w"), indent=1)
+        return 0
     print(table(stats))
     if stats["wrong"]:
         print("\nwrong answers:")

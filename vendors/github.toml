@@ -1,0 +1,55 @@
+id = 'github'
+name = 'GitHub API'
+listed = true
+
+facts = '''
+REST base URL: {relay}/github (use it exactly where https://api.github.com would go). GraphQL endpoint: {relay}/github-graphql (POST, one read-only query per call). On every request send the header "Authorization: Bearer " + os.environ["PROOF_RUN_KEY"] (a per-run key; a local relay swaps in a READ-ONLY token for public data). For PyGithub use Github(auth=Auth.Token(os.environ["PROOF_RUN_KEY"]), base_url="{relay}/github") (from github import Github, Auth). Use well-known PUBLIC repos as test data (e.g. cli/cli, PyGithub/PyGithub, python/cpython, octocat/Hello-World, microsoft/vscode). Writes, mutations, subscriptions and the authenticated-user endpoints (/user, /notifications) are refused by the relay, so never attempt them; if proving the claim would need write or private access, answer VERDICT: NO only when the API itself lacks the feature. The sandbox has no other network access and allows 20 calls per run; a 401, 403 or 429 that comes from the relay itself (its JSON body has an "error" field, e.g. "The relay does not pass ...") says nothing about GitHub (relay refusals begin with "[proof-relay]"): never answer VERDICT: NO because of it.
+'''
+
+styles = [
+  'the PyGithub library (installed)',
+  'raw REST with the requests library',
+  'GraphQL via requests',
+  'the library named in the question, simplest possible usage',
+  'raw REST with httpx and explicit field checks',
+  'the most direct REST endpoint, minimal code',
+]
+
+examples = [
+  'Given a commit SHA, can I get the pull request it belongs to?',
+  'Can I get the date a branch was created?',
+  "Can I download a pull request's diff as plain unified diff text?",
+  'Can I list public security advisories, filtered by ecosystem?',
+]
+
+issue_repos = [
+  'PyGithub/PyGithub',
+  'cli/cli',
+  'github/rest-api-description',
+  'octokit/*',
+]
+
+issue_terms = [
+  'github api',
+  'api.github.com',
+  'rest api',
+  'graphql',
+]
+
+[[relay]]
+base = 'https://api.github.com'
+key_env = 'GITHUB_TOKEN'
+
+[[relay.allow]]
+methods = ['GET', 'HEAD']
+path = '^(?!graphql$)(?!user(/|$))(?!notifications(/|$))(?!applications(/|$))(?!authorizations(/|$))(?!installation(/|$))(?!app(/|$))(?!app-manifests(/|$)).*$'
+
+[[relay]]
+route = 'github-graphql'
+base = 'https://api.github.com/graphql'
+key_env = 'GITHUB_TOKEN'
+graphql = true
+
+[[relay.allow]]
+methods = ['POST']
+path = '^$'

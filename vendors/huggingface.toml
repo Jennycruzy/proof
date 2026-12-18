@@ -1,0 +1,41 @@
+id = 'huggingface'
+name = 'Hugging Face Hub'
+listed = false
+
+facts = '''
+Read-only Hub API. Base URL: {relay}/huggingface (use it exactly where https://huggingface.co would go). Endpoints that work: GET {relay}/huggingface/api/models, /api/datasets and /api/spaces (list, search, and per-repo info such as /api/models/gpt2, /api/models/gpt2/tree/main, /api/models/gpt2/revision/main), and file downloads at /<repo>/resolve/<revision>/<file> (datasets and spaces: /datasets/<repo>/resolve/... and /spaces/<repo>/resolve/...). On every request send the header "Authorization: Bearer " + os.environ["PROOF_RUN_KEY"] (a per-run key; a local relay swaps in a read-only token). For huggingface_hub use HfApi(endpoint="{relay}/huggingface", token=os.environ["PROOF_RUN_KEY"]); for downloads pass the same endpoint. Redirects are not followed by the relay, so a download that points at a storage address comes back as a 3xx with a Location header; treat that 3xx as the file being served. Use well-known PUBLIC repos as test data (e.g. gpt2, bert-base-uncased, openai-community/gpt2, squad, stanfordnlp/imdb). Uploads, repo creation, deletion, settings, tokens and account endpoints are refused by the relay, so never attempt them; if proving the claim would need write or private access, answer VERDICT: NO only when the Hub itself lacks the feature. The sandbox has no other network access and allows 20 calls per run; a 401, 403 or 429 that comes from the relay itself (its JSON body has an "error" field starting with "[proof-relay]") says nothing about the Hub: never answer VERDICT: NO because of it.
+'''
+
+styles = [
+  'the huggingface_hub library (installed)',
+  'raw REST with the requests library',
+  'the library named in the question, simplest possible usage',
+  'raw REST with httpx and explicit field checks',
+  'the most direct REST endpoint, minimal code',
+  'huggingface_hub, minimal code',
+]
+
+examples = [
+  'Can I list the files in a model repository without downloading it?',
+  'Can I search models by task and sort them by downloads?',
+]
+
+issue_repos = [
+  'huggingface/huggingface_hub',
+  'huggingface/transformers',
+  'huggingface/datasets',
+]
+
+issue_terms = ['hugging face hub', 'huggingface hub', 'huggingface_hub']
+
+[[relay]]
+base = 'https://huggingface.co'
+key_env = 'HF_TOKEN'
+
+[[relay.allow]]
+methods = ['GET', 'HEAD']
+path = '^api/(models|datasets|spaces)(/.*)?$'
+
+[[relay.allow]]
+methods = ['GET', 'HEAD']
+path = '^((datasets|spaces)/)?[^/]+(/[^/]+)?/resolve/.+$'

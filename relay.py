@@ -10,7 +10,7 @@ The supervisor registers and revokes run keys on a second, root-only unix socket
 import asyncio, json, os, re, time
 from pathlib import Path
 
-import plog
+import plog, vendorfiles
 
 import httpx
 from fastapi import FastAPI, Request
@@ -37,26 +37,20 @@ def _bearer(name):
     return lambda: {"Authorization": "Bearer " + os.environ[name]} if os.environ.get(name) else {}
 
 
-R = re.compile
-# vendor -> (base url, credential headers, [(method set, path regex)])
-UPSTREAM = {
-    "fireworks": ("https://api.fireworks.ai", _bearer("FIREWORKS_API_KEY"), [
-        ({"POST"}, R(r"^inference/v1/(chat/completions|completions|responses|messages|embeddings)$")),
-        ({"GET"}, R(r"^inference/v1/models(/[A-Za-z0-9_.\-/]{1,120})?$")),
-    ]),
-    "github": ("https://api.github.com", _bearer("GITHUB_TOKEN"), [
-        ({"GET", "HEAD"}, R(r"^(?!graphql$)(?!user(/|$))"
-                            r"(?!notifications(/|$))(?!applications(/|$))(?!authorizations(/|$))"
-                            r"(?!installation(/|$))(?!app(/|$))(?!app-manifests(/|$)).*$")),
-    ]),
-    "github-graphql": ("https://api.github.com/graphql", _bearer("GITHUB_TOKEN"), [
-        ({"POST"}, R(r"^$")),
-    ]),
-    "huggingface": ("https://huggingface.co", _bearer("HF_TOKEN"), [
-        ({"GET", "HEAD"}, R(r"^api/(models|datasets|spaces)(/.*)?$")),
-        ({"GET", "HEAD"}, R(r"^((datasets|spaces)/)?[^/]+(/[^/]+)?/resolve/.+$")),
-    ]),
-}
+def _door(route, base, key_env, allow, graphql):
+    return (base, _bearer(key_env) if key_env else (lambda: {}), allow, graphql)
+
+
+# route -> (base url, credential headers, [(method set, path regex)], GraphQL-only); read from vendors/*.toml
+UPSTREAM = {r: _door(r, *spec) for r, spec in vendorfiles.routes(vendorfiles.load()).items()}
+
+
+def reload_vendors(folder=None):
+    """Read the vendor files again (tests use this; the service reads them once when it starts)."""
+    global UPSTREAM
+    UPSTREAM = {r: _door(r, *spec) for r, spec in vendorfiles.routes(vendorfiles.load(folder)).items()}
+
+
 DROP_REQ = {"host", "authorization", "x-api-key", "api-key", "content-length", "connection", "accept-encoding",
             "cookie", "proxy-authorization", "x-forwarded-for", "x-forwarded-host", "x-real-ip", "forwarded"}
 DROP_RESP = {"transfer-encoding", "connection", "content-length", "set-cookie", "keep-alive"}
@@ -229,15 +223,14 @@ async def relay(vendor: str, request: Request, path: str = ""):
     spec = UPSTREAM.get(vendor)
     if not spec:
         return _refuse(404, f"unknown vendor {vendor!r}")
-    base, auth, rules = spec
+    base, auth, rules, graphql_only = spec
     ok, status, msg = store.admit(_run_key(request))
     if not ok:
         return _refuse(status, msg)
     clean = _clean_path(path)
     if clean is None:
         return _refuse(403, "That path is not allowed")
-    if vendor == "fireworks":  # some clients add /v1 to a base URL that already ends in /v1
-        clean = re.sub(r"^inference/v1/v1/", "inference/v1/", clean)
+    clean = re.sub(r"(^|/)v1/v1/", r"\1v1/", clean)  # some clients add /v1 to a base URL that already ends in /v1
     allowed = [m for m, rx in rules if rx.match(clean)]
     if not allowed:
         return _refuse(403, f"The relay does not pass {vendor}/{clean or '/'} (it only allows the calls a proof needs)")
@@ -248,7 +241,7 @@ async def relay(vendor: str, request: Request, path: str = ""):
         body = await request.body()
         if len(body) > MAX_BODY:
             return _refuse(413, "Request body too large")
-    if vendor == "github-graphql":
+    if graphql_only:
         why = _graphql_reason(body)
         if why:
             return _refuse(403, why)

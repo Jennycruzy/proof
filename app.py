@@ -11,7 +11,6 @@ from pydantic import BaseModel, Field
 
 import engine, plog, store
 from engine import PAUSED_MESSAGE, Race, Sandbox, SandboxUnavailable
-from vendors import VENDORS
 
 ROOT = Path(__file__).parent
 DB_PATH = store.DB_PATH
@@ -264,7 +263,8 @@ def _refusal(ip, probe_ok):
 
 @app.post("/api/race")
 async def start_race(ask: Ask, request: Request):
-    if ask.vendor not in VENDORS:
+    v = engine.VENDORS.get(ask.vendor)
+    if not v or not v["listed"]:
         raise HTTPException(400, "unknown vendor")
     ip = client_ip(request)
     probe_ok, probe = pause.admit()
@@ -377,7 +377,7 @@ def featured():
 
 @app.get("/api/vendors")
 def vendors():
-    return [{"id": k, "name": v["name"], "examples": v.get("examples", [])} for k, v in VENDORS.items()]
+    return [{"id": k, "name": v["name"], "examples": v["examples"]} for k, v in engine.VENDORS.items() if v["listed"]]
 
 
 @app.get("/api/stats")

@@ -11,8 +11,9 @@ from dataclasses import dataclass
 import httpx
 
 from redact import redact
-from vendors import VENDORS
+import vendorfiles
 
+VENDORS = vendorfiles.load()   # one file per API in vendors/
 FW_BASE = "https://api.fireworks.ai/inference/v1"
 RELAY_HEALTH = os.environ.get("PROOF_RELAY_HEALTH", "http://127.0.0.1:8781/_health")
 WARM_SOCK = os.environ.get("PROOF_WARM_SOCK", "/run/proof/warm.sock")
@@ -65,6 +66,12 @@ Output:
 
 The script concluded the platform does NOT support this. Is that conclusion caused by the platform genuinely refusing or lacking the feature as asked (an explicit server refusal or a measured behaviour), or by the script's own mistake (wrong model id, wrong URL or path, wrong parameter, missing setup)?
 Your first line must be exactly one word: GENUINE or SCRIPT_BUG. Then, on the following lines, one short reason."""
+
+
+def reload_vendors(folder=None):
+    """Read the vendor files again (tests use this; the service reads them once when it starts)."""
+    global VENDORS
+    VENDORS = vendorfiles.load(folder)
 
 
 # ---------------------------------------------------------------- small pure helpers

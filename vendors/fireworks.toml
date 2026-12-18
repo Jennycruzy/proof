@@ -1,0 +1,51 @@
+id = 'fireworks'
+name = 'Fireworks AI'
+listed = true
+
+facts = '''
+OpenAI-compatible base URL: {relay}/fireworks/inference/v1 with api_key=os.environ["PROOF_RUN_KEY"] (a per-run key; a local relay swaps in the real key; never hard-code or invent keys). Use model "auto" (the router). For LiteLLM use model "fireworks_ai/auto" with api_key=os.environ["PROOF_RUN_KEY"] and api_base set to that base URL. For ChatFireworks use model="auto", api_key=os.environ["PROOF_RUN_KEY"], base_url set to that base URL. For the Anthropic SDK use base_url "{relay}/fireworks/inference" and api_key=os.environ["PROOF_RUN_KEY"]. The sandbox has no other network access. The relay only forwards chat/completions, completions, responses, messages, models, embeddings and rerank under inference/v1 and allows 20 calls per run; a 401, 403 or 429 that comes from the relay itself (its JSON body has an "error" field starting with relay wording, e.g. "The relay does not pass ...") says nothing about the platform (relay refusals begin with "[proof-relay]"): never answer VERDICT: NO because of it.
+'''
+
+styles = [
+  'plain OpenAI Python SDK',
+  'the framework named in the question (installed: litellm, langchain, langchain-fireworks, langchain-openai, pydantic-ai-slim, instructor, llama-index-llms-fireworks, llama-index-llms-openai-like, autogen-agentchat, autogen-ext, dspy, anthropic)',
+  'raw HTTP with the requests library',
+  'the framework named in the question, simplest possible usage',
+  'plain OpenAI Python SDK, minimal code',
+  'httpx with explicit JSON checks',
+]
+
+examples = [
+  'Can I bind a tool to ChatFireworks in LangChain and get a parsed tool call back?',
+  'Can I get text embeddings for my RAG pipeline?',
+  'Can I stream with the OpenAI SDK and get usage in the final chunk?',
+  'Can I send an image and ask a question about it (vision)?',
+]
+
+issue_repos = [
+  'langchain-ai/langchain',
+  'BerriAI/litellm',
+  'run-llama/llama_index',
+  'pydantic/pydantic-ai',
+  'stanfordnlp/dspy',
+  'microsoft/autogen',
+  'instructor-ai/instructor',
+  'crewAIInc/crewAI',
+  'fw-ai/*',
+]
+
+issue_terms = [
+  'fireworks',
+]
+
+[[relay]]
+base = 'https://api.fireworks.ai'
+key_env = 'FIREWORKS_API_KEY'
+
+[[relay.allow]]
+methods = ['POST']
+path = '^inference/v1/(chat/completions|completions|responses|messages|embeddings|rerank)$'
+
+[[relay.allow]]
+methods = ['GET']
+path = '^inference/v1/models(/[A-Za-z0-9_.\-/]{1,120})?$'

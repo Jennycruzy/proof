@@ -1,0 +1,18 @@
+[Unit]
+Description=PROOF code sandbox supervisor
+After=proof-firewall.service proof-relay.service
+Requires=proof-firewall.service
+
+[Service]
+Slice=proof-sandbox.slice
+ExecStart=/opt/proof/sbx/bin/python /root/proof/sandbox.py /run/proof/warm.sock
+RuntimeDirectory=proof
+RuntimeDirectoryPreserve=yes
+Restart=always
+RestartSec=2
+OOMScoreAdjust=-300
+LimitMEMLOCK=infinity
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

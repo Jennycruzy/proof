@@ -1,0 +1,13 @@
+[Unit]
+Description=PROOF sandbox network rules
+After=network-pre.target docker.service
+Before=proof-sandbox.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/root/proof/deploy/firewall.sh start
+ExecStop=/root/proof/deploy/firewall.sh stop
+
+[Install]
+WantedBy=multi-user.target

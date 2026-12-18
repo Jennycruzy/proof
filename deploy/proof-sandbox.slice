@@ -1,0 +1,7 @@
+[Unit]
+Description=Resource cap for PROOF sandboxed scripts
+
+[Slice]
+MemoryMax=1500M
+CPUQuota=150%
+TasksMax=400

@@ -58,6 +58,20 @@ h2{font:900 clamp(38px,4.4vw,64px)/.95 var(--display);font-stretch:68%;text-tran
 .in .bar{transform:scaleX(var(--s))}.in .bar-val{opacity:1}
 .fine{font:12.5px/1.6 var(--mono);color:var(--muted);margin:28px 0 0;max-width:72em}
 
+/* plain call and slow runner blocks inside the results */
+.sub{margin:72px 0 0}
+.sub h3{font:900 clamp(26px,2.8vw,38px)/1 var(--display);font-stretch:68%;text-transform:uppercase;margin:0 0 12px}
+.sub .sum{font:15px/1.6 var(--mono);max-width:62em;margin:0 0 22px}
+.sub .sum b{font-weight:600}
+.big.bad{color:var(--red)}
+.board-row .big{font-size:clamp(26px,2.8vw,40px)}
+.board-row .big.txt{font-size:clamp(20px,2vw,28px)}
+.misses{list-style:none;margin:28px 0 0;padding:0;border-top:3px double var(--ink)}
+.misses li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 28px;align-items:center;padding:14px 0;border-bottom:1px solid var(--rule)}
+.misses .mq{font-weight:600}
+.misses .mq small{display:block;font:12.5px/1.5 var(--mono);color:var(--muted);font-weight:400;margin-top:3px}
+.misses a{display:inline-flex;align-items:center;min-height:44px;font:600 13px var(--mono);color:var(--ink);white-space:nowrap}
+
 /* how a race works: one track, four stations */
 .track{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px;padding-top:44px}
 .track-line{position:absolute;left:14px;right:14px;top:6px;height:16px;container-type:inline-size}
@@ -119,6 +133,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
   .board-row{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:14px}
   .board-row .board-api{grid-column:1 / -1}
   .board-row.th{display:none}
+  .misses li{grid-template-columns:minmax(0,1fr)}
   .board-row [data-l]::before{content:attr(data-l);display:block;font:800 11px/1.2 var(--display);font-stretch:80%;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:6px}
   .bar-row,.axis{grid-template-columns:1fr;gap:8px}
   .axis > span{display:none}
@@ -169,6 +184,19 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     <div class="board" role="table" aria-label="Benchmark results" id="board"></div>
     <div class="race-bars" id="bars"></div>
     <p class="fine" id="resFine"></p>
+    <div class="sub" id="vsBlock" hidden>
+      <h3>One plain call, against a race</h3>
+      <p class="sum" id="vsSum"></p>
+      <div class="board" role="table" aria-label="One plain call against a PROOF race" id="vsBoard"></div>
+      <ul class="misses" id="vsMisses" aria-label="Questions the plain call got wrong"></ul>
+      <p class="fine" id="vsFine"></p>
+    </div>
+    <div class="sub" id="slowBlock" hidden>
+      <h3>The slow runner, checked</h3>
+      <p class="sum" id="slowSum"></p>
+      <div class="board" role="table" aria-label="Races held to a slow token speed" id="slowBoard"></div>
+      <p class="fine" id="slowFine"></p>
+    </div>
   </div>
 </div></section>
 
@@ -230,12 +258,13 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 <script src="/static/race.js"></script>
 <script>
 {
-  const esc = RaceCard.esc, names = {fireworks:"Fireworks AI", github:"GitHub API"};
+  const esc = RaceCard.esc, names = {};
   const SLOW = "the same tokens at 100 tok/s, computed from this race";
   const card = RaceCard(document.getElementById("card"), {foot:`<span>A real recorded race, replayed at true speed.</span><span>Slow runner: ${SLOW}.</span>`});
   const picker = document.getElementById("picker");
   let featured = [], idx = 0, cycle = 0;
   RaceCard.checkPaused();
+  const named = fetch("/api/vendors").then(r => r.json()).then(l => l.forEach(v => { names[v.id] = v.name; })).catch(() => {});
 
   async function loop(start) {
     const me = ++cycle; idx = start;
@@ -248,7 +277,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
       idx++;
     }
   }
-  fetch("/api/featured").then(r => r.json()).then(list => {
+  named.then(() => fetch("/api/featured")).then(r => r.json()).then(list => {
     featured = list;
     if (!list.length) {
       document.getElementById("card").innerHTML = `<div class="card" role="group" aria-label="Race card"><div class="card-head"><div class="card-q">Recorded races will appear here.</div></div><p class="card-foot">A race is chosen to show once it has been answered and checked.</p></div>`;
@@ -259,7 +288,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     loop(0);
   }).catch(() => {});
 
-  fetch("/api/gallery?limit=8&list=curated").then(r => r.json()).then(rows => {
+  named.then(() => fetch("/api/gallery?limit=8&list=curated")).then(r => r.json()).then(rows => {
     const ul = document.getElementById("answeredList");
     if (!rows.length) { ul.innerHTML = `<li class="empty">No answered questions have been chosen to show yet.</li>`; return; }
     ul.innerHTML = rows.map(p => {
@@ -291,9 +320,38 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     return `<div class="bar-row"><div class="bar-label">${label}<small>${sub}</small></div>
       <div class="bar-track"><i class="bar ${cls}" style="--s:${s.toFixed(3)}"></i><span class="bar-val" style="--at:${(Math.min(s, .86) * 100).toFixed(1)}%">${text}</span>${cls === "fast" ? `<span class="limit" style="left:26.67%"><span>8 s on a call</span></span>` : `<span class="limit" style="left:26.67%"></span>`}</div></div>`;
   }
+  const rowOf = (cols, label, cells) => `<div class="board-row" role="row" style="--cols:${cols}"><span class="board-api" role="cell">${label}</span>${cells}</div>`;
+  const cell = (l, n, cls) => `<span class="big${cls ? " " + cls : ""}" role="cell" data-l="${l}">${num(n)}</span>`;
+  function showBaseline(st) {
+    const b = st.baseline, t = b && b.total;
+    if (!t) return;
+    const p = st.total, nm = id => (st.names || {})[id] || names[id] || id;
+    document.getElementById("vsSum").innerHTML = `One plain call: <b>${num(t.right)} right, ${num(t.wrong)} wrong, ${num(t.no_answer)} no answer.</b> PROOF race: <b>${num(p.right)} right, ${num(p.wrong)} wrong, ${num(p.no_verdict)} no verdict.</b>`;
+    const head = ["API", "Plain call right", "Wrong", "No answer", "PROOF right", "Wrong", "No verdict"];
+    const line = (label, a, c) => rowOf(6, label, cell("Plain call right", a.right) + cell("Plain call wrong", a.wrong, a.wrong ? "bad" : "zero") + cell("Plain call no answer", a.no_answer)
+      + cell("PROOF right", c.right) + cell("PROOF wrong", c.wrong, c.wrong ? "bad" : "zero") + cell("PROOF no verdict", c.no_verdict));
+    document.getElementById("vsBoard").innerHTML = `<div class="board-row th" role="row" style="--cols:6">${head.map(h => `<span role="columnheader">${h}</span>`).join("")}</div>`
+      + Object.entries(b.vendors).map(([id, v]) => line(esc(nm(id)), v, (st.vendors || {})[id] || {right: 0, wrong: 0, no_verdict: 0})).join("")
+      + line("All", t, p);
+    document.getElementById("vsMisses").innerHTML = (b.wrong || []).map(w => `<li><span class="mq">${esc(w.question)}<small>The plain call said ${esc(String(w.said).toUpperCase())}. The answer key says ${esc(String(w.known).toUpperCase())}.${w.reason ? " It added: " + esc(w.reason) : ""}</small></span>${w.race_id ? `<a href="/p/${esc(w.race_id)}">Open the race →</a>` : ""}</li>`).join("");
+    document.getElementById("vsFine").textContent = `Both are scored on the same ${num(t.right + t.wrong + t.no_answer)} questions with a known answer. The plain call is one reply from the same model router with no code run; each answer is kept in bench/baseline.json.`;
+    document.getElementById("vsBlock").hidden = false;
+  }
+  function showSlow(st) {
+    const c = st.slow_check;
+    if (!c || !c.compared) return;
+    document.getElementById("slowSum").innerHTML = `<b>${num(c.compared)} real races held to ${num(c.tps)} tokens a second took a median of ${c.median_race_s.toFixed(2)} s.</b> The slow runner the engine computes was within ${c.max_gap_pct}% of that on every race, a little high.`;
+    const line = (label, med, p90) => rowOf(2, label, `<span class="big" role="cell" data-l="Median">${med.toFixed(2)}<small>s</small></span><span class="big" role="cell" data-l="90th percentile">${p90.toFixed(2)}<small>s</small></span>`);
+    document.getElementById("slowBoard").innerHTML = `<div class="board-row th" role="row" style="--cols:2"><span role="columnheader">Time to a verdict</span><span role="columnheader">Median</span><span role="columnheader">90th percentile</span></div>`
+      + line("Measured, replies held to " + num(c.tps) + " tok/s", c.median_race_s, c.p90_race_s)
+      + line("Computed slow runner, same races", c.median_estimate_s, c.p90_estimate_s);
+    document.getElementById("slowFine").textContent = `${num(c.compared)} races, run one at a time through the live engine with the model's reply delayed until it could have streamed at ${num(c.tps)} tokens a second. The median gap between the two is ${c.median_gap_pct}%, and the computed time was the higher of the two on ${num(c.estimate_higher)} of ${num(c.compared)}. These races are not stored as proofs.`;
+    document.getElementById("slowBlock").hidden = false;
+  }
   function showStats(st) {
     const t = st && st.measured && st.total;
     if (!t) return;
+    Object.assign(names, st.names || {});
     const scored = t.right + t.wrong;
     document.getElementById("resTitle").textContent = `${num(t.right)} of ${num(scored)} scored answers right. ${num(t.wrong)} wrong.`;
     document.getElementById("resLede").textContent = `${num(t.questions)} real questions raced; ${num(t.not_scored)} have no public source to check against, so they are shown but not scored.`
@@ -320,9 +378,11 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     document.getElementById("resFine").textContent = fine.join(" ");
     document.getElementById("resBody").hidden = false;
     io.observe(document.getElementById("board")); io.observe(bars);
+    showBaseline(st); showSlow(st);
   }
   fetch("/api/stats").then(r => r.json()).then(showStats).catch(() => {});
 }
 </script>
+<script src="/static/nav.js" defer></script>
 </body>
 </html>

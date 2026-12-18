@@ -142,7 +142,7 @@ def stored_race(con, rid, verdict="YES", hidden=0):
 async def test_queue_api_and_page_say_it_fills_overnight_until_a_real_race_exists(fresh):
     async with client() as c:
         d = (await c.get("/api/queue")).json()
-        assert d == {"items": [], "flips": [], "message": "Queue fills overnight"}
+        assert d == {"items": [], "flips": [], "message": "Queue fills overnight", "linked": False}
         assert (await c.get("/queue")).status_code == 200
     with store.connect(fresh.DB_PATH) as con:       # collected and even given a question, but not raced: still hidden
         issuequeue.upsert(con, "fireworks", issue("a/one", 1))
@@ -165,10 +165,13 @@ async def test_queue_lists_raced_issues_and_hides_hidden_races(fresh):
     assert d["items"][0]["question"].startswith("Can it do") and d["items"][0]["url"].startswith("https://github.com/")
 
 
-def test_no_page_links_to_the_queue_yet():
+def test_no_page_links_to_the_queue_by_itself():
+    """Only the shared navigation script may name the queue, and it adds the link only when the server says so."""
     for f in (ROOT / "web").iterdir():
-        if f.name != "queue.html" and f.suffix in (".html", ".js", ".css"):
+        if f.name not in ("queue.html", "nav.js") and f.suffix in (".html", ".js", ".css"):
             assert "/queue" not in f.read_text(), f.name
+    nav = (ROOT / "web" / "nav.js").read_text()
+    assert "if (!d || !d.linked) return;" in nav
 
 
 def test_a_repository_that_cannot_be_searched_is_noted_and_the_run_goes_on(con):

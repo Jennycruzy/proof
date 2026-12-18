@@ -21,6 +21,7 @@ DAILY_RACES = int(os.environ.get("PROOF_DAILY_RACES", "60"))   # races the whole
 TRUSTED_PROXY = {p.strip() for p in os.environ.get("PROOF_TRUSTED_PROXY", "").split(",") if p.strip()}
 STATE_DIR = Path(os.environ.get("PROOF_STATE_DIR", str(Path(DB_PATH).parent)))
 STATS_FILE = Path(os.environ.get("PROOF_STATS", str(STATE_DIR / "stats.json")))
+QUEUE_LINK_MIN = 5         # answered issues a page needs before the navigation links to it
 MAX_KEPT = 300             # finished races kept in memory; they live on in the database
 GALLERY_MAX = 200          # most rows any list request may return
 PAUSE_RETRY = 900          # after a pause, one race may try again this many seconds later
@@ -391,11 +392,13 @@ def featured():
 
 @app.get("/api/queue")
 def queue():
-    """Issues that have a real, visible race. Nothing is listed until a race has answered one."""
+    """Issues that have a real, visible race. Nothing is listed until a race has answered one; the navigation
+    links to the page (`linked`) only once there are enough answered issues to make it worth opening."""
     with db() as con:
         items = issuequeue.answered(con)
         flips = store.recent_flips(con)
-    return {"items": items, "flips": flips, "message": None if items else "Queue fills overnight"}
+    return {"items": items, "flips": flips, "message": None if items else "Queue fills overnight",
+            "linked": len(items) >= QUEUE_LINK_MIN}
 
 
 @app.get("/api/answers")
@@ -404,7 +407,8 @@ def answers():
     try:
         doc = json.loads(ANSWERS_FILE.read_text())
     except (OSError, ValueError):
-        return {"meaning": {}, "method": None, "answers": []}
+        return {"meaning": {}, "method": None, "vendors": {}, "answers": []}
+    shown = {k: v["name"] for k, v in engine.VENDORS.items() if v["listed"]}   # an API that is not listed stays out
     logs = sorted(p.name for p in HANDCALLS.glob("*.txt")) if HANDCALLS.is_dir() else []
     latest = {}
     with db() as con:
@@ -412,12 +416,14 @@ def answers():
             latest[store.qkey(r["vendor"], r["question"])] = {"id": r["id"], "verdict": r["verdict"], "seconds": r["seconds"]}
     out = []
     for a in doc.get("answers", []):
+        if a.get("vendor") not in shown:
+            continue
         out.append({"id": a.get("id"), "vendor": a.get("vendor"), "question": a.get("question"), "answer": a.get("answer"),
                     "source": a.get("source"), "note": a.get("note"), "also": a.get("also") or [],
                     "docs_answer": a.get("docs_answer"), "question_origin": a.get("question_origin"),
                     "logs": [n for n in logs if n.startswith(str(a.get("id")) + "-")],
                     "race": latest.get(store.qkey(a.get("vendor"), a.get("question")))})
-    return {"meaning": doc.get("meaning", {}), "method": doc.get("method"), "answers": out}
+    return {"meaning": doc.get("meaning", {}), "method": doc.get("method"), "vendors": shown, "answers": out}
 
 
 @app.get("/api/vendors")
@@ -498,7 +504,7 @@ if WEB.exists():
 
     @app.get("/queue")
     def queue_page():
-        return FileResponse(WEB / "queue.html")  # kept, but no page links to it until it lists answered issues
+        return FileResponse(WEB / "queue.html")  # the navigation links here only when /api/queue says linked
 
     @app.get("/answers")
     def answers_page():

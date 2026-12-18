@@ -23,8 +23,10 @@
 .chip{display:inline-block;font:800 12px/1 var(--display);font-stretch:75%;text-transform:uppercase;letter-spacing:.06em;padding:6px 8px 5px;border-radius:5px;border:2px solid currentColor;transform:rotate(-3deg);justify-self:start}
 .chip.yes{color:#7FE0A8}.chip.no{color:#FF9B85}.chip.unsure{color:var(--on-field-2);border-style:dashed}
 .qq{font-weight:600;overflow-wrap:anywhere}
-.qq small{display:block;font:12px/1.5 var(--mono);color:var(--on-field-2);font-weight:400;margin-top:3px}
-.qq small a{color:var(--on-field)}
+.qq small{display:block;font:12px/1.5 var(--mono);color:var(--on-field-2);font-weight:400;margin-top:6px}
+.qq .issue{display:block;font:500 13px/1.5 var(--mono);color:var(--on-field);margin-bottom:4px;overflow-wrap:anywhere}
+.qq .ask{display:block}
+.chip.blocked{color:var(--yellow)}
 .go{font:600 13px var(--mono);color:#fff;white-space:nowrap}
 .empty{border:2px dashed rgba(255,255,255,.3);border-radius:var(--r-l);padding:clamp(28px,5vw,56px);color:var(--on-field)}
 .empty h2{font:900 clamp(34px,3.6vw,48px)/.95 var(--display);font-stretch:68%;text-transform:uppercase;color:#fff;margin:0 0 12px}
@@ -42,19 +44,16 @@
 </div></header>
 <main class="wrap q">
   <h1>Morning queue</h1>
-  <p class="lede">Open GitHub issues that mention the API, already raced. Reply with the proof link.</p>
+  <p class="lede">Open issues from this week that hinge on what an API can do, answered by a race.</p>
   <div id="out"><div class="empty"><h2>Loading</h2><p>Fetching the queue.</p></div></div>
 </main>
 <script>
 (function () {
   const out = document.getElementById("out");
-  const groups = [
-    ["YES", "Proven, reply now", "A race proved it with working code. Send the proof link.", "yes", "Proven"],
-    ["NO", "Not supported, needs a product answer", "The service itself said no. Check the proof before replying.", "no", "Not supported"],
-    ["UNSURE", "No verdict, needs a human", "The runners did not agree. A person should look.", "unsure", "No verdict"]
-  ];
+  const STAMP = {YES: ["yes", "Proven"], NO: ["no", "Not supported"], BLOCKED: ["blocked", "Not on this key"]};
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function empty(title, text) { out.replaceChildren(); const d = el("div", "empty"); d.append(el("h2", null, title), el("p", null, text)); out.append(d); }
+  function when(sec) { return new Date(sec * 1000).toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"}); }
   fetch("/api/queue").then(r => r.json()).then(d => {
     const items = d.items || [], flips = d.flips || [];
     if (!items.length && !flips.length) { empty("Queue fills overnight", "Issues are collected and raced overnight. Answered ones will be listed here with their proof links."); return; }
@@ -70,24 +69,25 @@
       });
       g.append(ul); out.append(g);
     }
-    groups.forEach(([verdict, title, what, cls, label]) => {
-      const rows = items.filter(i => (i.verdict === verdict) || (verdict === "UNSURE" && i.verdict !== "YES" && i.verdict !== "NO"));
-      if (!rows.length) return;
-      const g = el("section", "group"); g.append(el("h2", null, title), el("p", "what", what));
-      const ul = el("ul", "items");
-      rows.forEach(i => {
-        const li = el("li"); li.append(el("span", "chip " + cls, label));
-        const q = el("div", "qq", i.question || i.title);
-        const small = el("small"); const a = el("a", null, i.repo + "#" + i.number); a.href = i.url; a.rel = "noopener noreferrer";
-        small.append(a, document.createTextNode(" · " + i.title));
-        q.append(small);
-        const go = el("a", "go", "Open proof →"); go.href = "/p/" + encodeURIComponent(i.race_id);
-        li.append(q, go); ul.append(li);
-      });
-      g.append(ul); out.append(g);
+    if (!items.length) return;
+    const g = el("section", "group");
+    g.append(el("h2", null, items.length + " answered"), el("p", "what", "Newest first. Each answer is a race against the live API; open the proof for the code and the real output."));
+    const ul = el("ul", "items");
+    items.forEach(i => {
+      const [cls, label] = STAMP[i.verdict] || ["unsure", "No verdict"];
+      const li = el("li"); li.append(el("span", "chip " + cls, label));
+      const q = el("div", "qq");
+      const issue = el("a", "issue", i.repo + "#" + i.number + " · " + (i.title || "")); issue.href = i.url; issue.rel = "noopener noreferrer";
+      q.append(issue, el("span", "ask", i.question || ""));
+      const small = el("small", null, [i.seconds != null ? "Answered in " + Number(i.seconds).toFixed(1) + " s" : null, i.raced_at ? when(i.raced_at) : null].filter(Boolean).join(" · "));
+      q.append(small);
+      const go = el("a", "go", "Open proof →"); go.href = "/p/" + encodeURIComponent(i.race_id);
+      li.append(q, go); ul.append(li);
     });
+    g.append(ul); out.append(g);
   }).catch(() => empty("Could not load the queue", "Refresh to try again."));
 })();
 </script>
+<script src="/static/nav.js" defer></script>
 </body>
 </html>

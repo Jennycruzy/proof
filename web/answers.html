@@ -59,7 +59,7 @@ footer{border-top:1px solid rgba(255,255,255,.12);padding:28px 0 40px;font:13px/
 <script>
 {
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const names = {fireworks: "Fireworks AI", github: "GitHub API", huggingface: "Hugging Face"};
+let names = {};
 const KNOWN = {yes: ["yes", "Yes"], no: ["no", "No"], blocked: ["blocked", "Not on this key"], unclear: ["unsure", "Not scored"]};
 const RACE = {YES: ["yes", "Proven"], NO: ["no", "Not supported"], BLOCKED: ["blocked", "Not on this key"], UNSURE: ["unsure", "No verdict"]};
 const link = (u, t) => /^https?:\/\//.test(u) ? `<a href="${esc(u)}" rel="noopener">${esc(t || u.replace(/^https?:\/\/(www\.)?/, ""))}</a>` : esc(u);
@@ -79,6 +79,7 @@ function row(a) {
 }
 fetch("/api/answers").then(r => r.json()).then(d => {
   const rows = d.answers || [];
+  names = d.vendors || {};
   if (!rows.length) { document.getElementById("groups").innerHTML = `<p class="empty">The answer key is not available right now.</p>`; return; }
   const m = d.meaning || {};
   document.getElementById("how").textContent = [d.method, m.unclear && `“Not scored” means: ${m.unclear}.`].filter(Boolean).join(" ");
@@ -89,5 +90,6 @@ fetch("/api/answers").then(r => r.json()).then(d => {
 }).catch(() => { document.getElementById("groups").innerHTML = `<p class="empty">Could not load the answer key. Refresh to try again.</p>`; });
 }
 </script>
+<script src="/static/nav.js" defer></script>
 </body>
 </html>

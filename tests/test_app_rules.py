@@ -5,7 +5,7 @@ from starlette.requests import Request
 
 import app as proof_app
 import engine
-from test_app import FakeRace, ask, client, fresh, put, settle  # noqa: F401  (the app fixtures)
+from test_app import FakeRace, _close_shared_client, ask, client, fresh, put, settle  # noqa: F401  (the app fixtures)
 
 
 def fake_request(peer="127.0.0.1", **headers):
@@ -311,8 +311,13 @@ def test_setting_a_pause_twice_keeps_the_time_it_began(fresh):
     assert p.since == began and p.reason == "second"
 
 
+async def Sandbox_down(self):
+    raise engine.SandboxUnavailable("The code runner is restarting. Try again in a minute.")
+
+
 async def test_the_health_check_is_down_when_the_code_runner_does_not_answer(fresh, monkeypatch, tmp_path):
-    monkeypatch.setattr(engine, "WARM_SOCK", str(tmp_path / "none.sock"))
+    monkeypatch.setattr(proof_app.Sandbox, "check_runner", Sandbox_down)
+    monkeypatch.setattr(engine, "RELAY_HEALTH", "http://127.0.0.1:1/_health")
     async with client() as c:
         h = (await c.get("/api/health")).json()
     assert h["ok"] is False and h["status"] == "down" and h["sandbox"] is False and h["races_per_day"] == proof_app.DAILY_RACES

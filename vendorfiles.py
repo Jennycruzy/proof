@@ -9,8 +9,9 @@ A vendor file has these keys:
     facts     what a runner needs to know to call the API through the relay ({relay} is the relay address)
     styles    ways a runner may write its script (one is picked per runner)
     examples  questions shown to visitors
-    issue_repos  GitHub repositories whose open issues the morning queue reads
-    issue_terms  words an issue must mention to be queued (defaults to the name)
+    issue_repos      GitHub repositories whose open issues the morning queue reads when they mention an issue_terms word
+    issue_terms      words an issue must mention to be queued (defaults to the name)
+    issue_own_repos  the vendor's own repositories: every open issue counts (name/* means every repository of an owner)
 
     [[relay]]            one entry per door the API needs on the relay (route defaults to the id)
     route     first path segment on the relay, e.g. /github-graphql
@@ -52,14 +53,16 @@ def parse(text, fallback_id="", relay=RELAY):
         raise VendorFileError(f"bad vendor id {vid!r}")
     where = f"vendor {vid}"
     repos = [str(r) for r in d.get("issue_repos", [])]
-    for r in repos:
+    own = [str(r) for r in d.get("issue_own_repos", [])]
+    for r in repos + own:
         if not REPO.match(r):
             raise VendorFileError(f"{where}: bad repository name {r!r}")
     v = {"id": vid, "name": _need(d, "name", str, where), "listed": bool(d.get("listed", False)),
          "facts": _need(d, "facts", str, where).replace("{relay}", relay).strip(),
          "styles": [str(s) for s in _need(d, "styles", list, where)],
          "examples": [str(s) for s in d.get("examples", [])],
-         "issue_repos": repos, "issue_terms": [str(t) for t in d.get("issue_terms", [])], "relay": []}
+         "issue_repos": repos, "issue_own_repos": own,
+         "issue_terms": [str(t) for t in d.get("issue_terms", [])] or [str(d["name"]).lower()], "relay": []}
     for door in _need(d, "relay", list, where):
         route = door.get("route") or vid
         if not ID.match(str(route)):

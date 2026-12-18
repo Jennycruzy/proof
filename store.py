@@ -23,6 +23,11 @@ def connect(path=None):
         con.execute("alter table proofs add column events text")
     if "hidden" not in cols:  # taken off every public list and page by the owner
         con.execute("alter table proofs add column hidden integer not null default 0")
+    con.execute("""create table if not exists queue_items (
+        id integer primary key autoincrement, vendor text not null, repo text not null, number integer not null,
+        title text, url text, created text, labels text, body text, status text not null default 'new',
+        question text, race_id text, fetched real, unique (repo, number))""")
+    con.execute("create table if not exists http_cache (key text primary key, etag text, body text, fetched real)")
     return con
 
 

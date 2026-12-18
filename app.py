@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Streamin
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-import engine, plog, store
+import engine, issuequeue, plog, store
 from engine import PAUSED_MESSAGE, Race, Sandbox, SandboxUnavailable
 
 ROOT = Path(__file__).parent
@@ -375,6 +375,14 @@ def featured():
     return out
 
 
+@app.get("/api/queue")
+def queue():
+    """Issues that have a real, visible race. Nothing is listed until a race has answered one."""
+    with db() as con:
+        items = issuequeue.answered(con)
+    return {"items": items, "message": None if items else "Queue fills overnight"}
+
+
 @app.get("/api/vendors")
 def vendors():
     return [{"id": k, "name": v["name"], "examples": v["examples"]} for k, v in engine.VENDORS.items() if v["listed"]]
@@ -449,6 +457,10 @@ if WEB.exists():
     @app.get("/app")
     def app_page():
         return FileResponse(WEB / "app.html")
+
+    @app.get("/queue")
+    def queue_page():
+        return FileResponse(WEB / "queue.html")  # not linked from any page yet
 
     @app.get("/tests/hostile/{name}")
     def hostile_test_file(name: str):

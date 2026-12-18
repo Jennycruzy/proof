@@ -22,11 +22,16 @@ examples = [
   'Can I list public security advisories, filtered by ecosystem?',
 ]
 
+# open issues in these repositories count when they mention one of the terms below
 issue_repos = [
   'PyGithub/PyGithub',
-  'cli/cli',
+]
+
+# every open issue in these (the vendor's own repositories) counts
+issue_own_repos = [
   'github/rest-api-description',
-  'octokit/*',
+  'cli/cli',
+  'octokit/*.js',
 ]
 
 issue_terms = [

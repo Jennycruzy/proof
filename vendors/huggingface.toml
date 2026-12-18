@@ -20,10 +20,15 @@ examples = [
   'Can I search models by task and sort them by downloads?',
 ]
 
+# open issues in these repositories count when they mention one of the terms below
 issue_repos = [
-  'huggingface/huggingface_hub',
   'huggingface/transformers',
   'huggingface/datasets',
+]
+
+# every open issue in these (the vendor's own repositories) counts
+issue_own_repos = [
+  'huggingface/huggingface_hub',
 ]
 
 issue_terms = ['hugging face hub', 'huggingface hub', 'huggingface_hub']

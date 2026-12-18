@@ -22,6 +22,7 @@ examples = [
   'Can I send an image and ask a question about it (vision)?',
 ]
 
+# open issues in these repositories count when they mention one of the terms below
 issue_repos = [
   'langchain-ai/langchain',
   'BerriAI/litellm',
@@ -29,8 +30,12 @@ issue_repos = [
   'pydantic/pydantic-ai',
   'stanfordnlp/dspy',
   'microsoft/autogen',
-  'instructor-ai/instructor',
+  '567-labs/instructor',
   'crewAIInc/crewAI',
+]
+
+# every open issue in these (the vendor's own repositories) counts
+issue_own_repos = [
   'fw-ai/*',
 ]
 

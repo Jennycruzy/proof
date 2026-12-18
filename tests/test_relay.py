@@ -176,3 +176,16 @@ async def test_script_cannot_supply_credentials_or_cookies():
 async def test_health_needs_no_key():
     c = make(ok_upstream)
     assert (await c.get("/_health")).json()["ok"] is True
+
+
+async def test_doubled_v1_from_client_libraries_is_folded():
+    seen.clear()
+    c = make(ok_upstream)
+    r = await c.post("/fireworks/inference/v1/v1/chat/completions", headers=hdr(), json={})
+    assert r.status_code == 200 and str(seen[0].url) == "https://api.fireworks.ai/inference/v1/chat/completions"
+
+
+async def test_refusals_carry_the_relay_tag():
+    c = make(ok_upstream)
+    for r in (await c.get("/github/user", headers=hdr()), await c.get("/github/rate_limit")):
+        assert r.json()["error"].startswith("[proof-relay] ")

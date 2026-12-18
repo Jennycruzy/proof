@@ -128,7 +128,8 @@ admin = FastAPI(title="PROOF relay admin", docs_url=None, redoc_url=None, openap
 
 
 def _refuse(status, msg):
-    return JSONResponse({"error": msg}, status)
+    # the tag lets the engine tell a refusal from this relay apart from a refusal by the real service
+    return JSONResponse({"error": "[proof-relay] " + msg}, status)
 
 
 def _run_key(request):
@@ -198,6 +199,8 @@ async def relay(vendor: str, request: Request, path: str = ""):
     clean = _clean_path(path)
     if clean is None:
         return _refuse(403, "That path is not allowed")
+    if vendor == "fireworks":  # some clients add /v1 to a base URL that already ends in /v1
+        clean = re.sub(r"^inference/v1/v1/", "inference/v1/", clean)
     allowed = [m for m, rx in rules if rx.match(clean)]
     if not allowed:
         return _refuse(403, f"The relay does not pass {vendor}/{clean or '/'} (it only allows the calls a proof needs)")

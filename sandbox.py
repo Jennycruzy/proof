@@ -121,8 +121,13 @@ def relay_admin(path, body):
     try:
         c.request("POST", path, json.dumps(body), {"content-type": "application/json"})
         r = c.getresponse()
-        r.read()
-        return r.status == 200
+        data = r.read()
+        if r.status != 200:
+            return False
+        try:
+            return json.loads(data or b"{}") or True
+        except ValueError:
+            return True
     finally:
         c.close()
 
@@ -333,15 +338,17 @@ def handle(c, slot):
             rc = -9
         if timed_out or hung_up:
             rc = -9
+        refused = 0
         try:
-            relay_admin("/revoke", {"key": key})
+            r = relay_admin("/revoke", {"key": key})
+            refused = int(r.get("refused", 0)) if isinstance(r, dict) else 0
         except Exception:
             pass
         if hung_up:
             os._exit(0)
         text = bytes(buf).decode("utf-8", "replace")[-OUT_KEEP:]
         text = redact(text, (key,)) + ("\nTIMEOUT" if timed_out else "")
-        send(c, {"out": text, "rc": rc, "s": round(time.time() - t0, 3)})
+        send(c, {"out": text, "rc": rc, "s": round(time.time() - t0, 3), "relay_refused": refused})
     except BaseException:
         traceback.print_exc()
     finally:

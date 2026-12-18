@@ -24,7 +24,7 @@ except ImportError:  # the relay refuses GraphQL when it cannot read it
     gql_parse = None
 
 CALLS_PER_RUN = int(os.environ.get("PROOF_CALLS_PER_RUN", "20"))
-CALLS_PER_RACE = int(os.environ.get("PROOF_CALLS_PER_RACE", "60"))
+CALLS_PER_RACE = int(os.environ.get("PROOF_CALLS_PER_RACE", "120"))
 DAILY_CALLS = int(os.environ.get("PROOF_DAILY_CALLS", "4000"))
 UPSTREAM_TIMEOUT = 30
 MAX_BODY = 512 * 1024
@@ -85,14 +85,16 @@ class Store:
         now = time.time()
         for k in [k for k, v in self.runs.items() if v["until"] < now - 60]:
             self.runs.pop(k, None)
-        self.runs[key] = {"race": race, "calls": 0, "until": now + max(1.0, min(ttl, 60.0))}
+        self.runs[key] = {"race": race, "calls": 0, "refused": 0, "until": now + max(1.0, min(ttl, 60.0))}
         self.races.setdefault(race, 0)
         if len(self.races) > 2000:
             for r in list(self.races)[:1000]:
                 self.races.pop(r, None)
 
     def revoke(self, key):
-        self.runs.pop(key, None)
+        """End a run key. Returns how many of its calls this relay refused (0 for an unknown key)."""
+        run = self.runs.pop(key, None)
+        return run.get("refused", 0) if run else 0
 
     def admit(self, key):
         """Return (ok, status, message). Counts the call when it is allowed."""
@@ -102,12 +104,16 @@ class Store:
         run = self.runs.get(key) if key else None
         if not run or run["until"] < time.time():
             return False, 401, "No live run key. Pass the PROOF_RUN_KEY environment variable as the API key."
+        why = None
         if run["calls"] >= CALLS_PER_RUN:
-            return False, 429, f"This proof has used its {CALLS_PER_RUN} allowed calls. Make fewer calls."
-        if self.races.get(run["race"], 0) >= CALLS_PER_RACE:
-            return False, 429, "This race has used all of its allowed calls."
-        if self.daily >= DAILY_CALLS:
-            return False, 429, "The daily call allowance for PROOF is used up. Try again tomorrow."
+            why = f"This proof has used its {CALLS_PER_RUN} allowed calls. Make fewer calls."
+        elif self.races.get(run["race"], 0) >= CALLS_PER_RACE:
+            why = "This race has used all of its allowed calls."
+        elif self.daily >= DAILY_CALLS:
+            why = "The daily call allowance for PROOF is used up. Try again tomorrow."
+        if why:
+            run["refused"] = run.get("refused", 0) + 1
+            return False, 429, why
         run["calls"] += 1
         self.races[run["race"]] = self.races.get(run["race"], 0) + 1
         self.daily += 1
@@ -161,6 +167,14 @@ admin = FastAPI(title="PROOF relay admin", docs_url=None, redoc_url=None, openap
 def _refuse(status, msg):
     # the tag lets the engine tell a refusal from this relay apart from a refusal by the real service
     return JSONResponse({"error": "[proof-relay] " + msg}, status)
+
+
+def _refused(key, status, msg):
+    """Refuse, and count it against the run, so a verdict built on our own refusal can be thrown out."""
+    run = store.runs.get(key) if key else None
+    if run:
+        run["refused"] = run.get("refused", 0) + 1
+    return _refuse(status, msg)
 
 
 def _run_key(request):
@@ -220,31 +234,32 @@ async def health():
 @app.api_route("/{vendor}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"])
 @app.api_route("/{vendor}/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"])
 async def relay(vendor: str, request: Request, path: str = ""):
+    key = _run_key(request)
     spec = UPSTREAM.get(vendor)
     if not spec:
-        return _refuse(404, f"unknown vendor {vendor!r}")
+        return _refused(key, 404, f"unknown vendor {vendor!r}")
     base, auth, rules, graphql_only = spec
-    ok, status, msg = store.admit(_run_key(request))
+    ok, status, msg = store.admit(key)
     if not ok:
-        return _refuse(status, msg)
+        return _refuse(status, msg)   # admit already counted this refusal
     clean = _clean_path(path)
     if clean is None:
-        return _refuse(403, "That path is not allowed")
+        return _refused(key, 403, "That path is not allowed")
     clean = re.sub(r"(^|/)v1/v1/", r"\1v1/", clean)  # some clients add /v1 to a base URL that already ends in /v1
     allowed = [m for m, rx in rules if rx.match(clean)]
     if not allowed:
-        return _refuse(403, f"The relay does not pass {vendor}/{clean or '/'} (it only allows the calls a proof needs)")
+        return _refused(key, 403, f"The relay does not pass {vendor}/{clean or '/'} (it only allows the calls a proof needs)")
     if request.method not in set().union(*allowed):
-        return _refuse(403, f"The relay does not pass {request.method} to {vendor}/{clean}")
+        return _refused(key, 403, f"The relay does not pass {request.method} to {vendor}/{clean}")
     body = b""
     if request.method not in ("GET", "HEAD"):
         body = await request.body()
         if len(body) > MAX_BODY:
-            return _refuse(413, "Request body too large")
+            return _refused(key, 413, "Request body too large")
     if graphql_only:
         why = _graphql_reason(body)
         if why:
-            return _refuse(403, why)
+            return _refused(key, 403, why)
     url = base + ("/" + clean if clean else "")
     headers = {k: v for k, v in request.headers.items() if k.lower() not in DROP_REQ}
     headers["accept-encoding"] = "identity"
@@ -279,8 +294,8 @@ async def register(request: Request):
 
 @admin.post("/revoke")
 async def revoke(request: Request):
-    store.revoke(str((await request.json())["key"]))
-    return {"ok": True}
+    refused = store.revoke(str((await request.json())["key"]))
+    return {"ok": True, "refused": refused}
 
 
 async def serve():

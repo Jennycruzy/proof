@@ -313,3 +313,14 @@ async def test_a_no_caused_by_our_own_relay_never_counts():
     assert final["verdict"] == "UNSURE" and final["tally"] == {"yes": 0, "no": 0}
     assert not kinds(events, "review_start")
     assert any("our own relay" in p[-1]["content"] for p in model.prompts)
+
+
+async def test_a_no_after_relay_refusals_never_counts_even_without_the_tag():
+    class CapHit(FakeSandbox):
+        async def run(self, code, timeout, race):
+            return {"out": "VERDICT: NO - RateLimitError('Error code: 429')", "rc": 0, "s": 0.1, "relay_refused": 7}
+
+    model = FakeModel(lambda l, m: code_block("no"))
+    final, events, _ = await race(model, sandbox=CapHit())
+    assert final["verdict"] == "UNSURE" and final["tally"] == {"yes": 0, "no": 0}
+    assert not kinds(events, "review_start")

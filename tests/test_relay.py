@@ -123,14 +123,14 @@ async def test_per_run_cap_is_20():
     assert codes[:20] == [200] * 20 and set(codes[20:]) == {429}
 
 
-async def test_per_race_cap_is_60_and_daily_cap(monkeypatch):
+async def test_per_race_cap_is_120_and_daily_cap(monkeypatch):
     c = make(ok_upstream)
-    for i in range(4):
+    for i in range(7):
         relay.store.register(f"pr_k{i}", "race-2", 30)
     codes = []
-    for i in range(4):
+    for i in range(7):
         codes += [(await c.get("/github/rate_limit", headers=hdr(f"pr_k{i}"))).status_code for _ in range(20)]
-    assert codes.count(200) == 60 and codes.count(429) == 20
+    assert codes.count(200) == 120 and codes.count(429) == 20
     monkeypatch.setattr(relay, "DAILY_CALLS", 3)
     c = make(ok_upstream)
     relay.store.daily = 0
@@ -204,3 +204,13 @@ async def test_every_call_is_logged_without_keys_or_query(tmp_path, monkeypatch)
     assert lines[2]["race"] is None
     text = (tmp_path / "relay.log").read_text()
     assert KEY not in text and "not-a-live-key" not in text and "per_page" not in text
+
+
+async def test_revoke_reports_how_many_calls_the_relay_refused():
+    c = make(ok_upstream)
+    relay.store.register("pr_count", "race-9", 30)
+    for _ in range(22):                                     # 20 allowed, 2 over the per-run cap
+        await c.get("/github/rate_limit", headers=hdr("pr_count"))
+    await c.get("/github/user/keys", headers=hdr("pr_count"))   # path refusal counts too
+    assert relay.store.revoke("pr_count") == 3
+    assert relay.store.revoke("pr_unknown") == 0

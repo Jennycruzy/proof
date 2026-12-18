@@ -320,7 +320,8 @@ class Race:
 
     async def _run(self, code):
         j = await self.sandbox.run(code, EXEC_TIMEOUT, self.race_id)
-        return redact(j.get("out", "")), j.get("rc", -1), j.get("s", 0.0)
+        return (redact(j.get("out", "")), j.get("rc", -1), j.get("s", 0.0),
+                int(j.get("relay_refused", 0) or 0))
 
     async def _lane(self, li):
         styles = self.v["styles"]
@@ -351,10 +352,12 @@ class Race:
             if self.done.is_set():
                 return
             await self._ev("run_start", lane=li, attempt=attempt)
-            out, rc, es = await self._run(code)
+            out, rc, es, refused = await self._run(code)
             slow += es
             v, evidence = parse_verdict(out)
-            relay_refused = v == "NO" and RELAY_TAG in out
+            # The relay reports how many of this run's calls it refused itself; a script often prints only
+            # "Error code: 429" without the body, so the tag alone is not enough.
+            relay_refused = v == "NO" and (RELAY_TAG in out or refused > 0)
             if relay_refused:  # our own relay said no (path, cap or key): that says nothing about the platform
                 v = None
             await self._ev("run_done", lane=li, attempt=attempt, secs=round(es, 2), rc=rc,

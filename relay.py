@@ -10,6 +10,8 @@ The supervisor registers and revokes run keys on a second, root-only unix socket
 import asyncio, json, os, re, time
 from pathlib import Path
 
+import plog
+
 import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -123,7 +125,42 @@ class Store:
 store = Store()
 client = httpx.AsyncClient(timeout=httpx.Timeout(UPSTREAM_TIMEOUT, connect=10), follow_redirects=False,
                            limits=httpx.Limits(max_connections=64, max_keepalive_connections=16))
+class CallLog:
+    """One log line per call a script makes through the relay: which race, which service, what came back.
+    Never the key, the query string or the body."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["path"] == "/_health":
+            return await self.inner(scope, receive, send)
+        t0, seen = time.time(), {}
+
+        async def spy(message):
+            if message["type"] == "http.response.start":
+                seen["status"] = message["status"]
+            await send(message)
+
+        try:
+            await self.inner(scope, receive, spy)
+        finally:
+            heads = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
+            key = ""
+            for v in (heads.get("x-api-key"), heads.get("api-key"), heads.get("authorization")):
+                m = re.match(r"(?i)^(?:bearer|token)\s+(.+)$", (v or "").strip())
+                cand = (m.group(1) if m else (v or "")).strip()
+                if cand in store.runs:
+                    key = cand
+                    break
+            parts = scope["path"].lstrip("/").split("/", 1)
+            plog.log("relay_call", file="relay.log", race=store.runs.get(key, {}).get("race"), vendor=parts[0][:30],
+                     method=scope["method"], path=("/" + parts[1])[:120] if len(parts) > 1 else "/",
+                     status=seen.get("status"), ms=round((time.time() - t0) * 1000))
+
+
 app = FastAPI(title="PROOF relay", docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(CallLog)
 admin = FastAPI(title="PROOF relay admin", docs_url=None, redoc_url=None, openapi_url=None)
 
 

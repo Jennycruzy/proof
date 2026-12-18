@@ -189,3 +189,18 @@ async def test_refusals_carry_the_relay_tag():
     c = make(ok_upstream)
     for r in (await c.get("/github/user", headers=hdr()), await c.get("/github/rate_limit")):
         assert r.json()["error"].startswith("[proof-relay] ")
+
+
+async def test_every_call_is_logged_without_keys_or_query(tmp_path, monkeypatch):
+    import json, plog
+    monkeypatch.setattr(plog, "LOG_DIR", str(tmp_path))
+    c = make(ok_upstream)
+    await c.get("/github/repos/cli/cli/pulls?state=all&per_page=1", headers=hdr())
+    await c.post("/fireworks/v1/accounts/x", headers=hdr(), json={})
+    await c.get("/github/repos/cli/cli", headers=hdr("not-a-live-key"))
+    lines = [json.loads(l) for l in (tmp_path / "relay.log").read_text().splitlines()]
+    assert [l["status"] for l in lines] == [200, 403, 401]
+    assert lines[0]["race"] == "race-1" and lines[0]["path"] == "/repos/cli/cli/pulls" and lines[0]["vendor"] == "github"
+    assert lines[2]["race"] is None
+    text = (tmp_path / "relay.log").read_text()
+    assert KEY not in text and "not-a-live-key" not in text and "per_page" not in text

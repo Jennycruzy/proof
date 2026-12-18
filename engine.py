@@ -111,9 +111,17 @@ class SandboxUnavailable(Exception):
 
 
 class ModelError(Exception):
-    def __init__(self, reason, status=None, retry_after=None):
+    """A model call failed. `account` is set when the cause is our own key or allowance (missing, refused,
+    out of credit), which no retry can fix: the app then pauses live races instead of burning tries."""
+
+    def __init__(self, reason, status=None, retry_after=None, account=False):
         super().__init__(reason)
-        self.reason, self.status, self.retry_after = reason, status, retry_after
+        self.reason, self.status, self.retry_after, self.account = reason, status, retry_after, account
+
+
+PAUSED_MESSAGE = "Live races are paused right now. Every answered race still replays."
+ALLOWANCE_WORDS = re.compile(r"(?i)quota|allowance|credit|billing|budget|spend|insufficient|exceeded your|out of (credit|quota)")
+PLAN_WORDS = re.compile(r"(?i)plan|quota|suspend|billing|credit|subscription|upgrade|account|payment|disabled")
 
 
 @dataclass
@@ -145,10 +153,16 @@ async def close_client():
         _client = None
 
 
-def _model_error(status, retry_after=None):
+def _model_error(status, retry_after=None, body=""):
+    """Turn an HTTP error into a ModelError. A 401 or 402, a 403 that talks about the plan or account, and a
+    429 that talks about the allowance are account problems; a plain 429 is only a rate limit."""
+    if status in (401, 402) or (status == 403 and PLAN_WORDS.search(body)):
+        return ModelError(f"The model service refused our key or plan (HTTP {status})", status, account=True)
+    if status == 429 and ALLOWANCE_WORDS.search(body):
+        return ModelError("The model service allowance is used up (HTTP 429)", status, account=True)
     if status == 429:
         return ModelError("Rate limited by the model service", 429, retry_after)
-    if status in (401, 403):
+    if status == 403:
         return ModelError(f"The model service refused our request (HTTP {status})", status)
     if status and status >= 500:
         return ModelError(f"The model service had an error (HTTP {status})", status)
@@ -158,9 +172,11 @@ def _model_error(status, retry_after=None):
 class FireworksModel:
     def __init__(self, client=None, key=None):
         self.client = client or get_client()
-        self.key = key or os.environ["FIREWORKS_API_KEY"]
+        self.key = key or os.environ.get("FIREWORKS_API_KEY", "")
 
     async def stream(self, msgs, temperature, on_progress=None):
+        if not self.key:
+            raise ModelError("No key for the model service", None, account=True)
         body = {"model": "auto", "messages": msgs, "temperature": temperature, "max_tokens": MAX_TOKENS,
                 "stream": True, "stream_options": {"include_usage": True}}
         text, model, toks, first, finish, last_emit = "", None, 0, None, None, 0.0
@@ -169,9 +185,10 @@ class FireworksModel:
             async with self.client.stream("POST", FW_BASE + "/chat/completions", json=body,
                                           headers={"Authorization": "Bearer " + self.key}) as r:
                 if r.status_code != 200:
-                    await r.aread()
+                    text_err = (await r.aread()).decode("utf-8", "replace")[:600]
                     ra = r.headers.get("retry-after")
-                    raise _model_error(r.status_code, float(ra) if ra and ra.replace(".", "", 1).isdigit() else None)
+                    raise _model_error(r.status_code, float(ra) if ra and ra.replace(".", "", 1).isdigit() else None,
+                                       text_err)
                 async for line in r.aiter_lines():
                     if not line.startswith("data:") or line.endswith("[DONE]"):
                         continue
@@ -273,6 +290,7 @@ class Race:
         self.done = asyncio.Event()
         self.final = None
         self.fatal = None
+        self.account_error = None
         self.lanes_ended = 0
 
     def now(self):
@@ -287,7 +305,7 @@ class Race:
             try:
                 return await self.model.stream(msgs, temperature, progress)
             except ModelError as e:
-                if e.status == 429 and attempt == 0:
+                if e.status == 429 and not e.account and attempt == 0:
                     await self._ev("lane_error", lane=li, reason="Rate limited, retrying", retrying=True)
                     await asyncio.sleep(min(max(e.retry_after or 1.0, 1.0), RETRY_AFTER_CAP))
                     continue
@@ -368,6 +386,9 @@ class Race:
             self.done.set()
         except ModelError as e:
             await self._ev("lane_error", lane=li, reason=e.reason, retrying=False)
+            if e.account:  # our key or allowance is the problem: stop the whole race, nothing else can work
+                self.account_error = self.account_error or e.reason
+                self.done.set()
         except Exception as e:
             await self._ev("lane_error", lane=li, reason=f"This runner stopped unexpectedly ({type(e).__name__})",
                            retrying=False)
@@ -410,6 +431,8 @@ class Race:
         await asyncio.gather(*tasks, return_exceptions=True)  # lets sandbox connections close, which stops their runs
         if self.fatal and not self.final:
             return await self._fail(self.fatal)
+        if self.account_error and not self.final:
+            return await self._fail(PAUSED_MESSAGE, paused=True)
         if not self.final:
             tally = self._tally()
             lean = "YES" if tally["yes"] > tally["no"] else "NO" if tally["no"] > tally["yes"] else None
@@ -426,8 +449,10 @@ class Race:
             await self._ev("verdict", **self.final)
         return self.final
 
-    async def _fail(self, message):
+    async def _fail(self, message, paused=False):
         """The race could not be run at all: say so plainly; never pass it off as a no-verdict."""
         self.final = {"verdict": "ERROR", "t": self.now(), "error": message}
+        if paused:
+            self.final["paused"] = True
         await self._ev("error", message=message)
         return self.final

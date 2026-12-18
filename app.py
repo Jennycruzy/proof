@@ -1,50 +1,107 @@
 """PROOF web server: start races, stream them live, keep every result for the gallery."""
-import asyncio, json, os, sqlite3, time, uuid
+import asyncio, hashlib, html, ipaddress, json, os, re, shutil, time, uuid
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-import engine
-from engine import Race, Sandbox, SandboxUnavailable
+import engine, plog, store
+from engine import PAUSED_MESSAGE, Race, Sandbox, SandboxUnavailable
 from vendors import VENDORS
 
 ROOT = Path(__file__).parent
-DB_PATH = os.environ.get("PROOF_DB", str(ROOT / "proof.db"))
-MAX_LIVE = int(os.environ.get("PROOF_MAX_LIVE", "3"))        # races running at once, server-wide
-PER_IP_HOUR = int(os.environ.get("PROOF_PER_IP_HOUR", "8"))  # races one visitor may start per hour
-MAX_WAITING = int(os.environ.get("PROOF_MAX_WAITING", "20"))  # races allowed to wait for a free slot
+DB_PATH = store.DB_PATH
+MAX_LIVE = int(os.environ.get("PROOF_MAX_LIVE", "3"))          # races running at once, server-wide
+PER_IP_HOUR = int(os.environ.get("PROOF_PER_IP_HOUR", "8"))    # races one visitor may start per hour
+MAX_WAITING = int(os.environ.get("PROOF_MAX_WAITING", "10"))   # races allowed to wait for a free slot
+DAILY_RACES = int(os.environ.get("PROOF_DAILY_RACES", "60"))   # races the whole site starts per day (UTC)
+TRUSTED_PROXY = {p.strip() for p in os.environ.get("PROOF_TRUSTED_PROXY", "").split(",") if p.strip()}
+STATE_DIR = Path(os.environ.get("PROOF_STATE_DIR", str(Path(DB_PATH).parent)))
+STATS_FILE = Path(os.environ.get("PROOF_STATS", str(STATE_DIR / "stats.json")))
+MAX_KEPT = 300             # finished races kept in memory; they live on in the database
+GALLERY_MAX = 200          # most rows any list request may return
+PAUSE_RETRY = 900          # after a pause, one race may try again this many seconds later
+LOW_DISK = 1 << 30         # bytes free under which health raises the disk flag
+WEB = ROOT / "web"
 
 
-@asynccontextmanager
-async def lifespan(_):
-    yield
-    await engine.close_client()
+# ---------------------------------------------------------------- state
+
+class Pause:
+    """Live races stop when the model service refuses our key or says the allowance is gone. After a
+    cool-down one race is let through to find out whether it works again (no separate probe call)."""
+
+    def __init__(self):
+        self.reason, self.since, self.retry_at, self.probing = None, None, 0.0, False
+        if not os.environ.get("FIREWORKS_API_KEY"):
+            self.set("no model key is set", forever=True)
+
+    def set(self, reason, forever=False):
+        self.reason, self.since, self.probing = reason, self.since or time.time(), False
+        self.retry_at = float("inf") if forever else time.time() + PAUSE_RETRY
+        plog.log("paused", reason=reason)
+
+    def clear(self):
+        if self.reason:
+            plog.log("resumed")
+        self.reason, self.since, self.retry_at, self.probing = None, None, 0.0, False
+
+    @property
+    def active(self):
+        return self.reason is not None
+
+    def admit(self):
+        """True when a race may start; marks the race as the probe when it is the one let through."""
+        if not self.active:
+            return True, False
+        if time.time() >= self.retry_at and not self.probing:
+            self.probing = True
+            return True, True
+        return False, False
 
 
-app = FastAPI(title="PROOF", lifespan=lifespan)
 races: dict[str, dict] = {}
 live = asyncio.Semaphore(MAX_LIVE)
 waiting: list[str] = []  # race ids in line for a free slot, first in line first
 recent: dict[str, deque] = defaultdict(deque)
+pause = Pause()
+disk = {"low": False, "free": None}
+
+
+def _disk_check():
+    try:
+        free = shutil.disk_usage(STATE_DIR if STATE_DIR.exists() else ROOT).free
+    except OSError:
+        return
+    disk["free"], disk["low"] = free, free < LOW_DISK
+    if disk["low"] and time.time() - disk.get("logged", 0) > 3600:
+        disk["logged"] = time.time()
+        plog.log("disk_low", free_mb=free // (1 << 20))
+
+
+async def _disk_watch():
+    while True:
+        _disk_check()
+        await asyncio.sleep(300)
+
+
+@asynccontextmanager
+async def lifespan(_):
+    task = asyncio.create_task(_disk_watch())
+    yield
+    task.cancel()
+    await engine.close_client()
+
+
+app = FastAPI(title="PROOF", lifespan=lifespan)
 
 
 def db():
-    con = sqlite3.connect(DB_PATH)
-    con.row_factory = sqlite3.Row
-    con.execute("""create table if not exists proofs (
-        id text primary key, vendor text, question text, source text, verdict text,
-        seconds real, ghost_seconds real, evidence text, code text, output text,
-        lanes text, created real, origin text)""")
-    cols = {r[1] for r in con.execute("pragma table_info(proofs)")}
-    if "events" not in cols:  # full race timeline, so any proof can be replayed later
-        con.execute("alter table proofs add column events text")
-    return con
+    return store.connect(DB_PATH)
 
 
 class Ask(BaseModel):
@@ -53,20 +110,74 @@ class Ask(BaseModel):
     source: str | None = Field(default=None, max_length=300)
 
 
-def _client_ip(request: Request):
-    fwd = request.headers.get("x-forwarded-for")
-    return (fwd.split(",")[0].strip() if fwd else request.client.host) or "?"
+# ---------------------------------------------------------------- who is asking
+
+def _norm_ip(text):
+    try:
+        ip = ipaddress.ip_address(text)
+    except ValueError:
+        return None
+    if ip.version == 6:
+        if ip.ipv4_mapped:
+            return str(ip.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{ip}/64", strict=False).network_address) + "/64"  # one home, one visitor
+    return str(ip)
 
 
-def _allow(ip):
+def client_ip(request: Request):
+    """The visitor's address. Only the reverse proxy we trust may say who the visitor is (X-Real-IP);
+    from anyone else the TCP peer is the answer and every forwarding header is ignored."""
+    peer = request.client.host if request.client else "?"
+    if peer in TRUSTED_PROXY:
+        given = _norm_ip(request.headers.get("x-real-ip", "").strip())
+        if given:
+            return given
+    return _norm_ip(peer) or peer
+
+
+def _hour_count(ip):
     q, now = recent[ip], time.time()
     while q and now - q[0] > 3600:
         q.popleft()
-    if len(q) >= PER_IP_HOUR:
-        return False
-    q.append(now)
-    return True
+    return len(q)
 
+
+# ---------------------------------------------------------------- the daily cap
+
+def _today():
+    return time.strftime("%Y-%m-%d", time.gmtime())
+
+
+def _daily_load():
+    try:
+        d = json.loads((STATE_DIR / "daily-races.json").read_text())
+        if d.get("day") == _today():
+            return int(d.get("count", 0))
+    except Exception:
+        pass
+    return 0
+
+
+daily = {"day": _today(), "count": _daily_load()}
+
+
+def _daily_count():
+    if daily["day"] != _today():
+        daily["day"], daily["count"] = _today(), 0
+    return daily["count"]
+
+
+def _daily_add():
+    _daily_count()
+    daily["count"] += 1
+    try:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        (STATE_DIR / "daily-races.json").write_text(json.dumps(daily))
+    except OSError:
+        pass
+
+
+# ---------------------------------------------------------------- running races
 
 def _wake(rec):
     for w in list(rec["waiters"]):
@@ -81,11 +192,23 @@ def _renumber():
             _wake(rec)
 
 
-async def _run_race(rid, ask: Ask, origin):
+def _trim():
+    """Keep memory bounded: drop the oldest finished races once there are too many."""
+    if len(races) <= MAX_KEPT:
+        return
+    for k in [k for k, v in races.items() if v["state"] == "done"]:
+        if len(races) <= MAX_KEPT:
+            break
+        races.pop(k, None)
+
+
+async def _run_race(rid, ask: Ask, origin, probe=False):
     rec = races[rid]
 
     async def emit(ev):
         rec["events"].append(ev)
+        if ev.get("type") in ("lane_error", "error"):
+            plog.log("race_" + ev["type"], race=rid, lane=ev.get("lane"), reason=ev.get("reason") or ev.get("message"))
         _wake(rec)
 
     waiting.append(rid)
@@ -100,11 +223,19 @@ async def _run_race(rid, ask: Ask, origin):
         try:
             final = await Race(ask.question, ask.vendor, emit, race_id=rid).run()
         except Exception as e:  # say so plainly if something breaks mid-race; never call it "no verdict"
+            plog.log("race_crash", race=rid, kind=type(e).__name__)
             final = {"verdict": "ERROR", "t": 0, "error": "Something went wrong on our side. Please try again."}
             await emit({"type": "error", "t": 0, "message": final["error"]})
     finally:
         live.release()
+    if final.get("paused"):
+        pause.set("the model service refused our key or allowance")
+    elif probe:
+        pause.clear()  # the race got far enough to talk to the model service, so it is back
     rec["state"] = "done"
+    plog.log("race_end", race=rid, vendor=ask.vendor, verdict=final["verdict"], secs=final.get("t"),
+             tally=final.get("tally"), lanes=final.get("lanes"), paused=bool(final.get("paused")),
+             error=final.get("error"))
     if final["verdict"] == "ERROR":  # a race that never really ran is not a result: keep it out of the gallery
         _wake(rec)
         return
@@ -113,25 +244,45 @@ async def _run_race(rid, ask: Ask, origin):
                     "evidence,code,output,lanes,created,origin,events) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (rid, ask.vendor, ask.question, ask.source, final["verdict"], final.get("t"),
                      final.get("ghost_t"), final.get("evidence", ""), final.get("code", ""),
-                     final.get("out", ""), json.dumps(final.get("lanes", [])), time.time(), origin,
+                     final.get("out", ""), json.dumps(final.get("lanes", [])), rec["created"], origin,
                      json.dumps(rec["events"])))
     _wake(rec)
+
+
+def _refusal(ip, probe_ok):
+    """Why a new race cannot start right now, as (status, message), or None."""
+    if not probe_ok:
+        return 503, PAUSED_MESSAGE
+    if _hour_count(ip) >= PER_IP_HOUR:
+        return 429, "You have started a lot of races this hour. Browse the answered questions, or try again later."
+    if _daily_count() >= DAILY_RACES:
+        return 503, "PROOF has run all the live races it can today. Answered races still replay; live ones are back tomorrow."
+    if len(waiting) >= MAX_WAITING:
+        return 503, "PROOF is busy right now. Please try again in a minute."
+    return None
 
 
 @app.post("/api/race")
 async def start_race(ask: Ask, request: Request):
     if ask.vendor not in VENDORS:
         raise HTTPException(400, "unknown vendor")
-    if not _allow(_client_ip(request)):
-        raise HTTPException(429, "You have started a lot of races this hour. Browse the gallery, or try again later.")
-    if len(waiting) >= MAX_WAITING:
-        raise HTTPException(503, "PROOF is busy right now. Please try again in a minute.")
+    ip = client_ip(request)
+    probe_ok, probe = pause.admit()
+    no = _refusal(ip, probe_ok)
+    if no:
+        if probe:  # the race that was let through to test the service did not start: allow the next one
+            pause.probing = False
+        plog.log("race_refused", status=no[0], ip=hashlib.sha256(ip.encode()).hexdigest()[:10])
+        raise HTTPException(*no)
+    recent[ip].append(time.time())
+    _daily_add()
     rid = uuid.uuid4().hex[:12]
-    races[rid] = {"events": [], "waiters": set(), "state": "queued", "question": ask.question, "vendor": ask.vendor}
-    if len(races) > 300:  # keep memory bounded; finished races live on in the database
-        for old in [k for k, v in races.items() if v["state"] == "done"][:100]:
-            races.pop(old, None)
-    asyncio.create_task(_run_race(rid, ask, "visitor"))
+    races[rid] = {"events": [], "waiters": set(), "state": "queued", "question": ask.question,
+                  "vendor": ask.vendor, "created": time.time()}
+    _trim()
+    plog.log("race_start", race=rid, vendor=ask.vendor, question=ask.question[:200],
+             ip=hashlib.sha256(ip.encode()).hexdigest()[:10], probe=probe)
+    asyncio.create_task(_run_race(rid, ask, "visitor", probe))
     return {"id": rid}
 
 
@@ -166,13 +317,13 @@ async def race_events(rid: str):
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
+# ---------------------------------------------------------------- lists and single proofs
+
 @app.get("/api/gallery")
-def gallery(vendor: str | None = None, limit: int = 200):
+def gallery(vendor: str | None = None, limit: int = 50, which: str = Query("curated", alias="list", pattern="^(curated|visitor)$")):
+    """list=curated: the races the owner chose. list=visitor: what visitors asked, short and clean ones only."""
     with db() as con:
-        q = "select id,vendor,question,source,verdict,seconds,ghost_seconds,evidence,created from proofs"
-        rows = con.execute(q + (" where vendor=?" if vendor else "") + " order by created desc limit ?",
-                           ((vendor, limit) if vendor else (limit,))).fetchall()
-    return [dict(r) for r in rows]
+        return store.public_list(con, which, vendor, min(max(limit, 1), GALLERY_MAX))
 
 
 def _full(r):
@@ -182,23 +333,43 @@ def _full(r):
     return d
 
 
-@app.get("/api/proof/{pid}")
-def proof(pid: str):
+def _stored(pid):
     with db() as con:
         r = con.execute("select * from proofs where id=?", (pid,)).fetchone()
-    if not r:
-        raise HTTPException(404, "not found")
-    return _full(r)
+    return r if r and not r["hidden"] else None
+
+
+def _memory(pid):
+    """A race that is running now, or finished but not stored (a failed one): its events so far."""
+    rec = races.get(pid)
+    if not rec:
+        return None
+    return {"id": pid, "question": rec["question"], "vendor": rec["vendor"], "created": rec["created"],
+            "verdict": None, "events": list(rec["events"]), "lanes": [], "live": rec["state"] != "done",
+            "state": rec["state"]}
+
+
+@app.get("/api/proof/{pid}")
+def proof(pid: str):
+    r = _stored(pid)
+    if r:
+        return _full(r)
+    m = _memory(pid)
+    if m:
+        return m
+    raise HTTPException(404, "not found")
 
 
 @app.get("/api/featured")
 def featured():
-    """The newest proven YES and the newest honest NO that carry a full timeline, for the landing replay."""
+    """The newest proven YES and the newest honest NO among the owner's chosen races, for the landing replay."""
     out = []
+    marks = ",".join("?" * len(store.CURATED_ORIGINS))
     with db() as con:
         for v in ("YES", "NO"):
-            r = con.execute("select * from proofs where verdict=? and events is not null and seconds<=12 "
-                            "order by created desc limit 1", (v,)).fetchone()
+            r = con.execute(f"select * from proofs where verdict=? and hidden=0 and events is not null and seconds<=12 "
+                            f"and origin in ({marks}) order by created desc limit 1",
+                            (v, *store.CURATED_ORIGINS)).fetchone()
             if r:
                 out.append(_full(r))
     return out
@@ -209,9 +380,21 @@ def vendors():
     return [{"id": k, "name": v["name"], "examples": v.get("examples", [])} for k, v in VENDORS.items()]
 
 
+@app.get("/api/stats")
+def stats():
+    """Benchmark numbers from the last scored run; plain 'not measured yet' fields when there is none."""
+    try:
+        d = json.loads(STATS_FILE.read_text())
+        if isinstance(d, dict) and d.get("measured"):
+            return d
+    except (OSError, ValueError):
+        pass
+    return {"measured": False, "message": "Benchmark being re-run on the live engine", "vendors": {}, "total": None}
+
+
 @app.get("/api/health")
 async def health():
-    """ok only when the code runner and the key relay both answer."""
+    """ok only when the code runner and the key relay both answer; paused when live races are switched off."""
     sb, ok = Sandbox(), {}
     for name, check in (("sandbox", sb.check_runner), ("relay", sb.check_relay)):
         try:
@@ -219,11 +402,43 @@ async def health():
             ok[name] = True
         except SandboxUnavailable:
             ok[name] = False
-    return {"ok": all(ok.values()), **ok, "live": MAX_LIVE - live._value, "waiting": len(waiting),
-            "races": len(races)}
+    _disk_check()
+    up = all(ok.values())
+    return {"ok": up, "status": "down" if not up else "paused" if pause.active else "ok",
+            "paused": pause.active, "paused_since": pause.since, **ok,
+            "disk_low": disk["low"], "disk_free_gb": round((disk["free"] or 0) / (1 << 30), 1),
+            "live": MAX_LIVE - live._value, "waiting": len(waiting), "races": len(races),
+            "races_today": _daily_count(), "races_per_day": DAILY_RACES}
 
 
-WEB = ROOT / "web"
+# ---------------------------------------------------------------- pages
+
+def _page(name, title=None, description=None, status=200):
+    """A page from web/, with its own title and description when given (text only)."""
+    text = (WEB / name).read_text()
+    if title:
+        text = re.sub(r"<title>.*?</title>", lambda _: f"<title>{html.escape(title)}</title>", text, count=1, flags=re.S)
+        t, d = html.escape(title, quote=True), html.escape(description or "", quote=True)
+        tags = (f'<meta name="description" content="{d}">\n<meta property="og:type" content="website">\n'
+                f'<meta property="og:site_name" content="PROOF">\n<meta property="og:title" content="{t}">\n'
+                f'<meta property="og:description" content="{d}">\n<meta name="twitter:card" content="summary">\n')
+        text = text.replace("</head>", tags + "</head>", 1)
+    return HTMLResponse(text, status_code=status)
+
+
+def _share_text(p):
+    """Title and description for /p/{id}: the question and what the race found, nothing else."""
+    q = " ".join((p["question"] or "").split())
+    short = q if len(q) <= 90 else q[:87].rstrip() + "..."
+    v, secs = p.get("verdict"), p.get("seconds")
+    said = {"YES": "Proven", "NO": "Not supported", "UNSURE": "No verdict"}.get(v)
+    if not said:
+        return f"PROOF · {short}", f"A live PROOF race: {q}"
+    when = f" in {secs:.1f} s" if secs else ""
+    evidence = " ".join((p.get("evidence") or "").split())[:160]
+    return f"{said}{when} · {short}", f"{said}{when}. {q}" + (f" {evidence}" if evidence else "")
+
+
 if WEB.exists():
     app.mount("/static", StaticFiles(directory=WEB), name="static")
 
@@ -237,4 +452,15 @@ if WEB.exists():
 
     @app.get("/p/{pid}")
     def proof_page(pid: str):
-        return FileResponse(WEB / "app.html")
+        r = _stored(pid)
+        p = dict(r) if r else _memory(pid)
+        if not p:
+            return _page("404.html", status=404)
+        title, desc = _share_text(p)
+        return _page("app.html", title, desc)
+
+    @app.exception_handler(404)
+    async def not_found(request: Request, exc):
+        if request.url.path.startswith("/api/") or request.url.path.startswith("/static/"):
+            return JSONResponse({"detail": getattr(exc, "detail", "not found")}, status_code=404)
+        return _page("404.html", status=404)

@@ -133,8 +133,9 @@ button,input,select,textarea{font:inherit;color:inherit}
   .clock{text-align:left;display:flex;align-items:baseline;gap:10px}
   .clock b{font-size:28px}
   .card-q{font-size:19px}
-  .runner{grid-template-columns:28px minmax(0,1fr) 92px;row-gap:6px}
-  .runner .rail{grid-column:1 / -1}
+  .runner{grid-template-columns:28px minmax(0,1fr) auto;row-gap:6px}
+  .runner .rail{grid-column:1 / -1;grid-row:2}
+  .runner .state{grid-row:1;grid-column:3}
   .who small{max-width:none}
   .result{grid-template-columns:1fr;min-height:0}
   .stamp{justify-self:start;font-size:26px}

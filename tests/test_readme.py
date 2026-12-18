@@ -47,7 +47,7 @@ def test_the_parallel_and_model_id_links_point_at_the_lane_start_and_the_event()
 
 
 def test_the_endpoint_links_point_at_the_vendor_file_rules():
-    assert "Anthropic SDK" in lines("vendors/fireworks.toml", 6) and "messages" in lines("vendors/fireworks.toml", 53)
+    assert "Anthropic SDK" in lines("vendors/fireworks.toml", 6) and "messages" in lines("vendors/fireworks.toml", 63)
 
 
 def test_the_readme_has_no_internal_labels_or_other_projects():

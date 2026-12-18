@@ -25,6 +25,11 @@ examples = [
 # open issues in these repositories count when they mention one of the terms below
 issue_repos = [
   'PyGithub/PyGithub',
+  'google/go-github',
+  'octokit/octokit.net',
+  'integrations/terraform-provider-github',
+  'actions/github-script',
+  'octokit/octokit.rb',
 ]
 
 # every open issue in these (the vendor's own repositories) counts

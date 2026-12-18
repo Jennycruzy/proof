@@ -32,6 +32,16 @@ issue_repos = [
   'microsoft/autogen',
   '567-labs/instructor',
   'crewAIInc/crewAI',
+  'vercel/ai',
+  'deepset-ai/haystack',
+  'mastra-ai/mastra',
+  'microsoft/semantic-kernel',
+  'Aider-AI/aider',
+  'continuedev/continue',
+  'cline/cline',
+  'sst/opencode',
+  'block/goose',
+  'openai/openai-agents-python',
 ]
 
 # every open issue in these (the vendor's own repositories) counts

@@ -2,9 +2,9 @@
    Idea in five words: every API question gets a race.
    Cobalt field, printed race card, a stamp for the verdict. */
 :root{
-  --field:#123F8C; --field-2:#0D2F6B; --field-3:#0A2556; --on-field:#DCE6FA; --on-field-2:#A9BCE4;
+  --field:#123F8C; --field-2:#0D2F6B; --field-3:#0A2556; --on-field:#DCE6FA; --on-field-2:#C0CEEC;
   --paper:#FBF8EF; --paper-2:#F3EEDF; --ink:#16130D; --muted:#5D574B; --rule:#E3DCC8; --rule-2:#CFC6AE;
-  --yellow:#F6D33C; --red:#C8321C; --red-2:#A9280F; --green:#1C7A4A; --ghost:#9A927E;
+  --yellow:#F6D33C; --red:#C8321C; --red-2:#A9280F; --green:#1C7A4A; --ghost:#6E6755;
   --display:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;
   --mono:"Spline Sans Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
   --ease:cubic-bezier(0.23,1,0.32,1); --ease-io:cubic-bezier(0.77,0,0.175,1);
@@ -32,12 +32,12 @@ button,input,select,textarea{font:inherit;color:inherit}
 .nav{position:sticky;top:0;z-index:20;background:rgba(18,63,140,.92);backdrop-filter:saturate(1.2) blur(8px);
   border-bottom:1px solid rgba(255,255,255,.08)}
 .nav .wrap{display:flex;align-items:center;justify-content:space-between;height:68px;gap:20px}
-.brand{display:flex;align-items:center;gap:10px;font:900 24px/1 var(--display);font-stretch:68%;letter-spacing:.04em;text-decoration:none;color:#fff}
+.brand{display:flex;align-items:center;gap:10px;min-height:44px;font:900 24px/1 var(--display);font-stretch:68%;letter-spacing:.04em;text-decoration:none;color:#fff}
 .brand i{width:22px;height:22px;border:3px solid #fff;border-radius:50%;position:relative;flex:none}
 .brand i::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--yellow)}
 .nav .links{display:flex;align-items:center;gap:28px;font-size:15px;font-weight:500}
-.nav .links a{color:var(--on-field);text-decoration:none;transition:color .15s var(--ease)}
-.nav .links a:hover{color:#fff}
+.nav .links a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;color:var(--on-field);text-decoration:none;transition:color .15s var(--ease)}
+.nav .links a:hover,.nav .links a.btn{color:#fff}
 .nav .links a[aria-current]{color:#fff;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
 
 /* notice bar: live races paused */
@@ -54,7 +54,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn-line{background:transparent;color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.55)}
 .btn-line:hover{box-shadow:inset 0 0 0 2px #fff}
 .btn-ink{background:var(--ink);color:var(--paper)}
-.btn-small{min-height:40px;padding:0 16px;font-size:14px}
+.btn-small{min-height:44px;padding:0 16px;font-size:14px}
 .btn[disabled]{opacity:.55;cursor:progress}
 .btn .arrow{transition:transform .2s var(--ease)}
 @media (hover:hover){.btn:hover .arrow{transform:translateX(3px)}}

@@ -20,7 +20,7 @@ h1 .hl{background:var(--yellow);color:var(--ink);padding:0 .08em;box-decoration-
 .hero-note{font:13px/1.55 var(--mono);color:var(--on-field-2);margin:22px 0 0;max-width:36em}
 .cardwrap{transform:rotate(-1.1deg);transform-origin:50% 60%}
 .picker{display:flex;gap:8px;justify-content:flex-end;margin:0 0 12px;flex-wrap:wrap}
-.picker button{border:0;background:transparent;color:var(--on-field-2);font:600 12.5px/1 var(--mono);padding:9px 12px;border-radius:999px;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);transition:background-color .15s var(--ease),color .15s var(--ease)}
+.picker button{border:0;background:transparent;color:var(--on-field-2);font:600 12.5px/1 var(--mono);min-height:44px;padding:0 16px;border-radius:999px;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);transition:background-color .15s var(--ease),color .15s var(--ease)}
 .picker button[aria-pressed=true]{background:#fff;color:var(--field)}
 .picker button:active{transform:scale(.97)}
 
@@ -81,7 +81,7 @@ h2{font:900 clamp(38px,4.4vw,64px)/.95 var(--display);font-stretch:68%;text-tran
 .checks li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:12px;align-items:start}
 .checks li::before{content:"";width:14px;height:14px;margin-top:5px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px var(--paper),0 0 0 4px var(--green)}
 .checks li code{font:12px var(--mono);background:var(--paper-2);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
-.checks li a{text-decoration:none;margin-right:6px;display:inline-block}
+.checks li a{text-decoration:none;margin-right:6px;display:inline-flex;align-items:center;min-height:44px}
 
 /* answered questions */
 .answered{list-style:none;margin:0;padding:0;border-top:3px double #fff}

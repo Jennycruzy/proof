@@ -43,6 +43,7 @@ issue_terms = [
 
 [[relay]]
 base = 'https://api.github.com'
+public_base = 'https://api.github.com'
 key_env = 'GITHUB_TOKEN'
 
 [[relay.allow]]
@@ -52,6 +53,7 @@ path = '^(?!graphql$)(?!user(/|$))(?!notifications(/|$))(?!applications(/|$))(?!
 [[relay]]
 route = 'github-graphql'
 base = 'https://api.github.com/graphql'
+public_base = 'https://api.github.com/graphql'
 key_env = 'GITHUB_TOKEN'
 graphql = true
 

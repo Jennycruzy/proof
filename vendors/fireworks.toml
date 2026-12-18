@@ -45,6 +45,7 @@ issue_terms = [
 
 [[relay]]
 base = 'https://api.fireworks.ai'
+public_base = 'https://api.fireworks.ai'
 key_env = 'FIREWORKS_API_KEY'
 
 [[relay.allow]]

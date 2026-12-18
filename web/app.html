@@ -82,6 +82,7 @@ pre{margin:0;background:var(--ink);color:#EDE8DA;border-radius:var(--r-m);paddin
 .sheet h3{font:800 13px/1 var(--display);font-stretch:80%;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px}
 .sheet .blockhead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 10px}
 .sheet .blockhead h3{margin:0}
+.blockbtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .sheet pre{margin:0 0 24px}
 .how{font:13px/1.6 var(--mono);color:var(--muted);margin:0 0 22px;padding:12px 14px;background:var(--paper-2);border-radius:var(--r-s)}
 .hist{list-style:none;margin:0 0 20px;padding:2px 2px 8px;display:flex;gap:0;overflow-x:auto}
@@ -254,7 +255,8 @@ function renderSheet(v, p) {
   const how = unsure
     ? `${lanes} runners${t ? ` (${t.yes} said yes, ${t.no} said no)` : ""}, no two agreed, a reviewer read the code; slow runner computed (${SLOW}).`
     : `${lanes} runners, ${agreed || 2} agreed, a reviewer read the code; slow runner computed (${SLOW}).`;
-  const code = v.code || p.code, out = v.out || p.output;
+  const ran = v.code || p.code, mine = v.code_public || p.code_public || ran, out = v.out || p.output;
+  let code = mine;
   const why = unsure ? (v.reason || "No two runners reached the same answer and passed review in time.") : (v.evidence || "");
   const close = unsure && v.evidence ? `<br>Closest attempt: ${esc(v.evidence)}` : "";
   const h = p.history?.length ? p.history : [{verdict: v.verdict, seconds: v.t, checked: created}];
@@ -264,8 +266,8 @@ function renderSheet(v, p) {
     <h1 class="q" id="sheetQ">${esc(p.question || "")}</h1>
     <div class="verdict"><div class="stamp ${cls === "no" ? "no" : cls === "unsure" ? "unsure" : ""}" aria-hidden="true">${label}<small>${v.t != null ? Number(v.t).toFixed(2) + " s" : ""}${unsure ? "" : " · " + (agreed || 2) + " agreed"}</small></div>
       <p class="ev"><b>${v.verdict === "YES" ? "Proven: it works." : v.verdict === "NO" ? "Not supported, and here is the server's answer." : "No verdict. PROOF claims nothing."}</b>${esc(why)}${close}</p></div>
-    <div class="blockhead"><h3>${v.verdict === "NO" ? "The code that got this answer" : unsure ? "Closest attempt" : "Working code"}</h3><button class="btn btn-ink btn-small" type="button" id="copy">Copy code</button></div>
-    <pre><code id="code">${esc(code || "No runner's code passed review.")}</code></pre>
+    <div class="blockhead"><h3>${v.verdict === "NO" ? "The code that got this answer" : unsure ? "Closest attempt" : "Working code"}</h3><span class="blockbtns">${ran && mine !== ran ? `<button class="btn btn-quiet btn-small" type="button" id="exact" aria-pressed="false">Show the exact code that ran</button>` : ""}<button class="btn btn-ink btn-small" type="button" id="copy">Copy code</button></span></div>
+    <pre><code id="code">${esc(mine || "No runner's code passed review.")}</code></pre>
     <h3>${unsure ? "Output" : "Real output"}</h3>
     <pre><code id="out">${esc(out || "—")}</code></pre>
     <p class="how"><b>How this was checked:</b> ${how}</p>
@@ -274,6 +276,12 @@ function renderSheet(v, p) {
     <div class="tools">${p.id ? `<button class="btn btn-ink btn-small" type="button" id="share">Copy link</button>` : ""}<button class="btn btn-quiet btn-small" type="button" id="again">Race it again</button></div>`;
   sheet.hidden = false;
   $("copy").onclick = () => navigator.clipboard.writeText(code || "").then(() => toast("Code copied"));
+  if ($("exact")) $("exact").onclick = () => {
+    const on = $("exact").getAttribute("aria-pressed") !== "true";
+    code = on ? ran : mine; $("code").textContent = code;
+    $("exact").setAttribute("aria-pressed", on);
+    $("exact").textContent = on ? "Show the code for your machine" : "Show the exact code that ran";
+  };
   $("share") && ($("share").onclick = () => navigator.clipboard.writeText(location.origin + "/p/" + p.id).then(() => toast("Link copied")));
   $("again").onclick = () => { $("q").value = p.question || $("q").value; document.querySelector(`input[value="${p.vendor || vendor()}"]`)?.click(); start(); };
   $("hist").scrollLeft = $("hist").scrollWidth;
@@ -367,10 +375,10 @@ async function open(id, push = true) {
   say("");
   enterProof();
   p.laneCount = (p.events || []).find(e => e.type === "start")?.lanes;
-  if (p.verdict) renderSheet({verdict: p.verdict, t: p.seconds, evidence: p.evidence, code: p.code, out: p.output, lanes: p.lanes, tally: (p.events || []).find(e => e.type === "verdict")?.tally, reason: (p.events || []).find(e => e.type === "verdict")?.reason}, p);
+  if (p.verdict) renderSheet({verdict: p.verdict, t: p.seconds, evidence: p.evidence, code: p.code, code_public: p.code_public, out: p.output, lanes: p.lanes, tally: (p.events || []).find(e => e.type === "verdict")?.tally, reason: (p.events || []).find(e => e.type === "verdict")?.reason}, p);
   window.scrollTo({top: 0});
   if (p.events?.length) ensureCard().replay(p, {vendorName: names[p.vendor], modeLabel: "Replay at true speed · " + new Date(p.created * 1000).toLocaleDateString("en-GB", {day: "numeric", month: "short"})});
-  else showDetails({verdict: p.verdict, t: p.seconds, ghost_t: p.ghost_seconds, evidence: p.evidence, code: p.code, out: p.output, lanes: p.lanes}, []);
+  else showDetails({verdict: p.verdict, t: p.seconds, ghost_t: p.ghost_seconds, evidence: p.evidence, code: p.code, code_public: p.code_public, out: p.output, lanes: p.lanes}, []);
 }
 
 function markCurrent() { document.querySelectorAll(".answered a").forEach(a => a.toggleAttribute("aria-current", !!current && a.dataset.id === current.id)); }
@@ -390,7 +398,7 @@ function draw() {
   const list = curated.filter(pass), vis = visitors.filter(pass);
   $("list").innerHTML = list.length ? rowsHtml(list) : `<li class="empty">${curated.length ? "Nothing here yet." : "No answered questions have been chosen for this list yet."}</li>`;
   $("vlist").innerHTML = rowsHtml(vis);
-  $("vhead").hidden = $("vlist").hidden = !visitors.length;
+  $("vhead").hidden = $("vlist").hidden = !vis.length;
   document.querySelectorAll(".answered a").forEach(a => a.onclick = e => { e.preventDefault(); open(a.dataset.id); });
   markCurrent();
 }

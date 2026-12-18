@@ -35,6 +35,7 @@ issue_terms = ['hugging face hub', 'huggingface hub', 'huggingface_hub']
 
 [[relay]]
 base = 'https://huggingface.co'
+public_base = 'https://huggingface.co'
 key_env = 'HF_TOKEN'
 
 [[relay.allow]]

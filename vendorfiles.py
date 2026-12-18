@@ -16,7 +16,9 @@ A vendor file has these keys:
     [[relay]]            one entry per door the API needs on the relay (route defaults to the id)
     route     first path segment on the relay, e.g. /github-graphql
     base      the real URL the relay forwards to
-    key_env   environment variable holding the real credential (added by the relay, never given to a script)
+    key_env   environment variable holding the real credential (added by the relay, never given to a script);
+              proof pages show it as the name of the key in code people copy
+    public_base  the address people use in their own code for this door (defaults to base)
     graphql   true when the body must be one read-only GraphQL query
 
     [[relay.allow]]      one entry per allowed call
@@ -78,7 +80,11 @@ def parse(text, fallback_id="", relay=RELAY):
         base = _need(door, "base", str, where)
         if not base.startswith("https://"):
             raise VendorFileError(f"{where}: base must be an https:// address")
-        v["relay"].append({"route": route, "base": base.rstrip("/"), "key_env": str(door.get("key_env", "")),
+        public = str(door.get("public_base") or base)
+        if not public.startswith("https://"):
+            raise VendorFileError(f"{where}: public_base must be an https:// address")
+        v["relay"].append({"route": route, "base": base.rstrip("/"), "public_base": public.rstrip("/"),
+                           "key_env": str(door.get("key_env", "")),
                            "graphql": bool(door.get("graphql", False)), "allow": allow})
     return v
 
@@ -109,3 +115,23 @@ def routes(vendors):
 
 def listed(vendors):
     return {k: v for k, v in vendors.items() if v["listed"]}
+
+
+_ENV = re.compile(r"""(os\.environ\s*\[\s*|os\.environ\.get\s*\(\s*|os\.getenv\s*\(\s*)(["'])PROOF_RUN_KEY\2""")
+
+
+def your_version(code, vendors, vendor_id, relay=RELAY):
+    """The code as a visitor would paste it on their own machine: every relay address goes back to the
+    API's real address and the run key goes back to the key's usual environment variable."""
+    if not code:
+        return code or ""
+    pairs = [(d["route"], d["public_base"]) for v in vendors.values() for d in v["relay"]]
+    for route, public in sorted(pairs, key=lambda p: -len(p[0])):
+        for host in (relay, "{relay}", relay.replace("127.0.0.1", "localhost")):
+            rx = re.compile(re.escape(f"{host}/{route}") + r"(?![A-Za-z0-9_-])")
+            code = rx.sub(lambda _m, p=public: p, code)
+    key = next((d["key_env"] for d in (vendors.get(vendor_id) or {}).get("relay", []) if d["key_env"]), "")
+    if key:
+        code = _ENV.sub(lambda m: f"{m.group(1)}{m.group(2)}{key}{m.group(2)}", code)
+        code = re.sub(r"\bPROOF_RUN_KEY\b", key, code)
+    return code

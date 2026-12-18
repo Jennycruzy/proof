@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Streamin
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-import engine, issuequeue, plog, store
+import engine, issuequeue, plog, store, vendorfiles
 from engine import PAUSED_MESSAGE, Race, Sandbox, SandboxUnavailable
 
 ROOT = Path(__file__).parent
@@ -302,7 +302,7 @@ async def race_events(rid: str):
                     shown = rec.get("position")  # place in line; sent live, not stored with the race
                     yield f"data: {json.dumps({'type': 'queued', 'position': shown})}\n\n"
                 while sent < len(rec["events"]):
-                    yield f"data: {json.dumps(rec['events'][sent])}\n\n"
+                    yield f"data: {json.dumps(_yours(rec['events'][sent], rec['vendor']))}\n\n"
                     sent += 1
                 if rec["state"] == "done" and sent >= len(rec["events"]):
                     break
@@ -327,9 +327,17 @@ def gallery(vendor: str | None = None, limit: int = 50, which: str = Query("cura
         return store.public_list(con, which, vendor, min(max(limit, 1), GALLERY_MAX))
 
 
+def _yours(ev, vendor):
+    """A verdict event with its code also written the way a visitor would copy it."""
+    if ev.get("type") == "verdict" and ev.get("code"):
+        ev = {**ev, "code_public": vendorfiles.your_version(ev["code"], engine.VENDORS, vendor)}
+    return ev
+
+
 def _full(r, history=True):
     d = dict(r)
-    d["events"] = json.loads(d.get("events") or "[]")
+    d["events"] = [_yours(e, d.get("vendor")) for e in json.loads(d.get("events") or "[]")]
+    d["code_public"] = vendorfiles.your_version(d.get("code") or "", engine.VENDORS, d.get("vendor"))
     d["lanes"] = json.loads(d.get("lanes") or "[]")
     if history:   # every check of this question so far, oldest first
         with db() as con:

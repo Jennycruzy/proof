@@ -1,0 +1,47 @@
+{
+ "summary": {
+  "tps": 100,
+  "races": 5,
+  "compared": 5,
+  "median_measured": 21.45,
+  "median_estimate": 22.39,
+  "median_gap_pct": 4.4
+ },
+ "rows": [
+  {
+   "id": "fw-02",
+   "verdict": "YES",
+   "measured_seconds": 15.5,
+   "engine_t": 15.5,
+   "estimate_seconds": 16.39
+  },
+  {
+   "id": "fw-11",
+   "verdict": "YES",
+   "measured_seconds": 21.45,
+   "engine_t": 21.45,
+   "estimate_seconds": 22.39
+  },
+  {
+   "id": "fw-21",
+   "verdict": "YES",
+   "measured_seconds": 17.53,
+   "engine_t": 17.53,
+   "estimate_seconds": 18.43
+  },
+  {
+   "id": "gh-01",
+   "verdict": "YES",
+   "measured_seconds": 46.29,
+   "engine_t": 46.29,
+   "estimate_seconds": 47.66
+  },
+  {
+   "id": "gh-05",
+   "verdict": "YES",
+   "measured_seconds": 23.21,
+   "engine_t": 23.21,
+   "estimate_seconds": 24.15
+  }
+ ]
+}

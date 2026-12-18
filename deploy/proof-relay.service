@@ -1,0 +1,15 @@
+[Unit]
+Description=PROOF key relay
+After=network-online.target
+
+[Service]
+EnvironmentFile=/root/proof-private/proof.env
+ExecStart=/opt/proof/venv/bin/python /root/proof/relay.py
+RuntimeDirectory=proof
+RuntimeDirectoryPreserve=yes
+StateDirectory=proof
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

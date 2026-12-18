@@ -213,7 +213,8 @@ def main():
     failures, before_df = [], os.statvfs("/").f_bavail * os.statvfs("/").f_frsize
     assert ping(), "supervisor is not answering"
     assert site_ok(), f"the guarded service at {GUARD_URL} is not answering before the test"
-    cases = [(n, f, t, c) for n, f, t, c in CASES] + [("another run's files, processes and /tmp", None, 0, None)]
+    skip = {x.strip() for x in os.environ.get("PROOF_HOSTILE_SKIP", "").split(",") if x.strip()}   # script names to leave out
+    cases = [(n, f, t, c) for n, f, t, c in CASES if f not in skip] + [("another run's files, processes and /tmp", None, 0, None)]
     for name, f, timeout, check in cases:
         t0 = time.time()
         try:

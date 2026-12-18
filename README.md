@@ -2,10 +2,27 @@
 
 Every API question gets a race.
 
+Live: https://proof.38.49.219.205.sslip.io
+
+![The landing page: a recorded race with six runners, the model and tok/s on every row, and the peak speed](docs/landing.png)
+
 PROOF answers "can this API do X, in my stack?" with working code and the real response, in a few seconds.
 You type the question. Six runners write a script each, run it in a sealed sandbox against the live API, and a
-reviewer reads each result. When two runners agree, the answer lands: **Proven** with the code and the output, or
-**Not supported** with the server's own error. When they do not agree, PROOF says "No verdict" and claims nothing.
+reviewer reads each result. When two runners agree, the answer lands: **Proven** with the code and the output,
+**Not supported** with the server's own error, or **Not on this key** when the API refused the key or plan.
+When they do not agree, PROOF says "No verdict" and claims nothing.
+
+![A proof page: the question, the stamp, the server's words, the code for your machine and the real output](docs/proof-page.png)
+
+## Not on this key
+
+Some refusals are about the key, not the feature. Fireworks Nexus answers an embeddings call with "Your Nexus plan
+includes chat completions, completions, responses and messages through the Nexus router. This endpoint is not
+included." GitHub answers "Resource not accessible by personal access token". Saying "not supported" would be
+wrong: the feature may exist on other plans. So runners print `VERDICT: BLOCKED` with the server's exact words, a
+reviewer checks that the refusal really is about the key, plan or permission and that the call itself was right,
+and two agreeing runners end the race. The stamp reads **Not on this key**: "The API refused this key or plan.
+The feature may exist on other plans." A generic 400 that names no feature or parameter is never a "no" on its own.
 
 ## Who it is for
 
@@ -17,8 +34,9 @@ how it was checked.
 
 Each day:
 
-- Morning: the queue lists open GitHub issues that mention the API, already raced overnight, sorted into "proven,
-  reply now", "not supported, needs a product answer" and "no verdict, needs a human".
+- Morning: the queue collector gathers open GitHub issues that mention the API, and the page at `/queue` lists the
+  ones that have a race, sorted into "proven, reply now", "not supported, needs a product answer" and "no verdict,
+  needs a human".
 - On a call: race the question live and share the link.
 - Overnight: the chosen questions are raced again. A proven answer that comes back "not supported" is flagged.
 
@@ -29,7 +47,8 @@ Each day:
 3. Each script runs in the sandbox against the live API, through the key relay. A runner whose script crashes or
    prints no verdict gets two repairs.
 4. A reviewer reads the script and its output. For a YES it asks whether the script really proves the question as
-   asked; for a NO it asks whether the platform refused or the script made a mistake.
+   asked; for a NO it asks whether the platform refused or the script made a mistake; for a BLOCKED it asks whether
+   the refusal is about the key, plan or permission.
 5. Two runners with the same reviewed verdict end the race. If none agree within 40 seconds, or they split, the
    result is "No verdict".
 
@@ -93,7 +112,8 @@ Tests (they use a fake model and a fake sandbox and make no network calls to any
 ```
 
 Useful settings: `PROOF_DAILY_RACES` (races the site starts per day), `PROOF_PER_IP_HOUR`, `PROOF_MAX_LIVE`,
-`PROOF_NIGHTLY_CAP` (races per night for the re-race; 0 leaves it off).
+`PROOF_NIGHTLY_CAP` (races per night for the re-race; the cap is 0 by default, so the re-race does nothing until
+you set one), `PROOF_GUARD_URL` (a service on the same machine that the hostile tests check keeps answering).
 
 Owner commands for stored races: `python manage.py hide <id>`, `curate <id>`, `list`.
 
@@ -127,19 +147,33 @@ until it is switched on.
 
 ## Morning queue and nightly re-race
 
-`scripts/collect_issues.py` reads open issues from the last 30 days from the repositories named in each vendor
-file, through the relay, with at most 60 requests a run, and stores them in the `queue_items` table. Turning an
-issue into a question needs a model and is added separately (`issuequeue.extract_question`). The page at `/queue`
-lists issues that have a real race.
+Two tools ship with a cap on what they do.
 
-`scripts/rerace.py` races the chosen questions again, up to `PROOF_NIGHTLY_CAP` a night, keeps every answer in the
-question's history and flags a proven answer that turns into "not supported". The systemd timer
-`proof-rerace.timer` is installed but not enabled.
+`scripts/collect_issues.py` reads open issues from the last 30 days from the repositories named in each vendor
+file, through the relay, with at most 60 requests a run, and stores them in the `queue_items` table. The page at
+`/queue` lists issues that have a real race; it is not linked from the site's navigation until it has items.
+
+`scripts/rerace.py` races the chosen questions again, up to `PROOF_NIGHTLY_CAP` a night (0 by default), keeps every
+answer in the question's history and flags a proven answer that turns into "not supported". It runs from the
+systemd timer `proof-rerace.timer`; set a cap and enable the timer to use it.
 
 ## Results
 
-The results table is produced by `scripts/score.py` from the stored race logs and a file of known answers, and is
-added after the benchmark run. The site's `/api/stats` serves the same table from a generated file.
+Real questions, taken from GitHub issues about Fireworks and the GitHub API, are raced and scored against a public
+answer key (`bench/answers.json`, shown on the site at `/answers`). Each answer was read from official documentation
+or logged by a direct API call; no model wrote the key. The table below is printed by
+`scripts/score.py --markdown` from the stored race logs, and `/api/stats` serves the same numbers.
+
+| API | questions | run | right | wrong | no verdict | not on this key | not scored | median s | within 8 s | slow within 8 s |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| fireworks | 45 | 45 | 26 | 0 | 1 | 2 | 18 | 4.76 | 24 | 1 |
+| github | 22 | 22 | 19 | 0 | 1 | 0 | 2 | 5.5 | 16 | 0 |
+| all | 67 | 67 | 45 | 0 | 2 | 2 | 20 | 4.78 | 40 | 1 |
+
+45 of 45 scored answers right, 0 wrong. 67 real questions raced; 20 have no public source to check against, so they are shown but not scored.
+
+"Not on this key" counts the races where the API refused the key or plan the checks run on; the key records those
+questions as "blocked", so a "Not on this key" race is the right answer there.
 
 ## Licence
 

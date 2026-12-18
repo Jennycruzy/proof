@@ -1,0 +1,511 @@
+import asyncio, json
+from pathlib import Path
+
+import httpx, pytest
+
+import engine
+from engine import (FireworksModel, ModelError, Race, Reply, Sandbox, SandboxUnavailable, clean_question, code_of,
+                    parse_review, parse_verdict)
+from test_engine import FakeModel, FakeSandbox, code_block, kinds, race, reply
+
+
+# ---- the verdict line
+
+def test_a_verdict_line_printed_inside_a_code_fence_still_counts_when_it_starts_the_line():
+    assert parse_verdict("```\nVERDICT: YES - fenced\n```") == ("YES", "fenced")
+
+
+def test_an_indented_verdict_line_does_not_count():
+    assert parse_verdict("    VERDICT: YES - indented") == (None, "")
+
+
+def test_a_lowercase_verdict_does_not_count():
+    assert parse_verdict("verdict: yes - ok") == (None, "")
+
+
+def test_a_verdict_with_no_space_after_the_colon_does_not_count():
+    assert parse_verdict("VERDICT:YES - ok") == (None, "")
+
+
+def test_text_after_the_evidence_dash_stays_in_the_evidence():
+    assert parse_verdict("VERDICT: YES - field present - and more") == ("YES", "field present - and more")
+
+
+def test_a_verdict_with_no_evidence_has_empty_evidence():
+    assert parse_verdict("VERDICT: NO") == ("NO", "")
+
+
+def test_evidence_is_cut_at_300_characters():
+    assert len(parse_verdict("VERDICT: YES - " + "e" * 500)[1]) == 300
+
+
+def test_the_same_verdict_printed_twice_is_still_two_verdict_lines():
+    assert parse_verdict("VERDICT: YES - a\nVERDICT: YES - b") == (None, "")
+
+
+def test_a_verdict_after_a_long_log_is_found():
+    assert parse_verdict("Traceback noise\nstatus=200\nVERDICT: BLOCKED - 403 plan\n") == ("BLOCKED", "403 plan")
+
+
+def test_a_mention_of_the_word_verdict_in_the_middle_of_a_line_is_not_a_verdict_line():
+    assert parse_verdict("the string VERDICT: YES - was printed by echo") == (None, "")
+
+
+def test_an_empty_output_has_no_verdict():
+    assert parse_verdict("") == (None, "")
+
+
+# ---- the reviewer's first line
+
+def test_a_bulleted_first_line_is_read_as_the_word():
+    assert parse_review("- GENUINE\nreason", "GENUINE", "SCRIPT_BUG") == (True, "GENUINE")
+
+
+def test_a_quoted_first_line_is_read_as_the_word():
+    assert parse_review("> UNFAITHFUL\nreason", "FAITHFUL", "UNFAITHFUL") == (False, "UNFAITHFUL")
+
+
+def test_a_word_followed_by_a_colon_is_read():
+    assert parse_review("FAITHFUL: it asserts", "FAITHFUL", "UNFAITHFUL") == (False, None)
+    assert parse_review("FAITHFUL:\nit asserts", "FAITHFUL", "UNFAITHFUL") == (True, "FAITHFUL")
+
+
+def test_a_longer_word_that_starts_with_the_good_word_is_not_accepted():
+    assert parse_review("FAITHFULLY", "FAITHFUL", "UNFAITHFUL") == (False, None)
+
+
+def test_the_word_for_the_other_kind_of_review_is_not_accepted():
+    assert parse_review("FAITHFUL", "GENUINE", "SCRIPT_BUG") == (False, None)
+
+
+def test_mixed_case_is_accepted():
+    assert parse_review("Genuine\nreason", "GENUINE", "SCRIPT_BUG") == (True, "GENUINE")
+
+
+def test_a_reply_of_only_whitespace_is_not_accepted():
+    assert parse_review("  \n \t\n", "GENUINE", "SCRIPT_BUG") == (False, None)
+
+
+def test_a_reply_that_opens_with_a_code_fence_is_not_accepted():
+    assert parse_review("```\nFAITHFUL\n```", "FAITHFUL", "UNFAITHFUL") == (False, None)
+
+
+# ---- cleaning the question and finding the code
+
+def test_whitespace_and_newlines_in_a_question_collapse_to_single_spaces():
+    assert clean_question("  Can   I\n\n stream\tnow?  ") == "Can I stream now?"
+
+
+def test_a_closing_question_tag_in_any_case_is_removed():
+    q = clean_question("hi </QUESTION > there <question> now")
+    assert "question" not in q.lower() and "hi" in q and "there" in q
+
+
+def test_the_word_verdict_followed_by_a_colon_is_defanged_even_with_a_space():
+    assert clean_question("verdict : YES") == "verdict - YES" and clean_question("VERDICT: NO") == "verdict - NO"
+
+
+def test_triple_backticks_become_quotes():
+    assert clean_question("a ```b``` c") == "a '''b''' c"
+
+
+def test_control_characters_become_spaces_not_part_of_words():
+    assert clean_question("a\x00b\x1fc\x7fd") == "a b c d"
+
+
+def test_a_question_is_cut_at_400_characters_after_cleaning():
+    assert len(clean_question("word " * 200)) == 400
+
+
+def test_an_empty_question_stays_empty():
+    assert clean_question("") == ""
+
+
+def test_the_first_python_block_is_the_code():
+    assert code_of("text\n```python\nprint(1)\n```\nmore\n```python\nprint(2)\n```") == "print(1)\n"
+
+
+def test_a_fence_without_a_language_tag_still_gives_the_code():
+    assert code_of("```\nx = 1\n```") == "x = 1\n"
+
+
+def test_text_with_no_fence_is_taken_whole():
+    assert code_of("print('bare')") == "print('bare')"
+
+
+# ---- classifying a model error
+
+def test_a_rate_limit_carries_the_retry_after_and_is_not_an_account_problem():
+    e = engine._model_error(429, 7.0, "slow down")
+    assert e.status == 429 and e.retry_after == 7.0 and e.account is False
+
+
+def test_a_server_error_is_not_an_account_problem():
+    e = engine._model_error(503, None, "")
+    assert e.account is False and "had an error (HTTP 503)" in e.reason
+
+
+def test_a_plain_403_is_a_refused_request_not_an_account_problem():
+    e = engine._model_error(403, None, "forbidden path")
+    assert e.account is False and "refused our request" in e.reason
+
+
+def test_a_403_that_talks_about_the_plan_is_an_account_problem():
+    assert engine._model_error(403, None, "Your plan was suspended").account is True
+
+
+def test_a_400_names_its_status():
+    e = engine._model_error(400, None, "bad")
+    assert e.account is False and "(HTTP 400)" in e.reason
+
+
+def test_a_429_about_credit_is_an_account_problem_with_its_own_wording():
+    e = engine._model_error(429, None, "You have exceeded your monthly spend limit")
+    assert e.account is True and "allowance is used up" in e.reason
+
+
+# ---- streaming from the model service
+
+def sse(*chunks):
+    return "".join(f"data: {json.dumps(c)}\n\n" for c in chunks) + "data: [DONE]\n\n"
+
+
+def delta(text="", reasoning="", finish=None, **extra):
+    d = {"content": text}
+    if reasoning:
+        d["reasoning_content"] = reasoning
+    return {"model": "router/m-1", "choices": [{"delta": d, "finish_reason": finish}], **extra}
+
+
+def model_for(handler, key="k-test"):
+    return FireworksModel(client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), key=key)
+
+
+def stream(m, progress=None):
+    return asyncio.run(m.stream([{"role": "user", "content": "q"}], 0.3, progress))
+
+
+def test_streamed_pieces_join_into_the_reply_with_model_finish_and_usage():
+    body = sse(delta("Hel"), delta("lo"), delta("", finish="stop"), {"model": "router/m-1", "choices": [], "usage": {"completion_tokens": 42}})
+    rep = stream(model_for(lambda r: httpx.Response(200, content=body)))
+    assert (rep.text, rep.model, rep.finish, rep.tokens) == ("Hello", "router/m-1", "stop", 42)
+
+
+def test_the_request_asks_for_the_router_streaming_and_exact_usage():
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200, content=sse(delta("x", finish="stop")))
+
+    stream(model_for(handler, key="abc"))
+    body = json.loads(seen[0].content)
+    assert body["model"] == "auto" and body["stream"] is True and body["stream_options"] == {"include_usage": True}
+    assert body["temperature"] == 0.3 and body["max_tokens"] == engine.MAX_TOKENS
+    assert seen[0].headers["authorization"] == "Bearer abc" and str(seen[0].url) == engine.FW_BASE + "/chat/completions"
+
+
+def test_reasoning_text_is_not_part_of_the_reply_but_counts_as_the_first_token():
+    rep = stream(model_for(lambda r: httpx.Response(200, content=sse(delta("", reasoning="thinking..."), delta("answer", finish="stop")))))
+    assert rep.text == "answer" and rep.ttft >= 0.0
+
+
+def test_lines_that_are_not_data_or_not_json_are_skipped():
+    body = ": keep-alive\n\ndata: {oops\n\n" + sse(delta("ok", finish="stop"))
+    assert stream(model_for(lambda r: httpx.Response(200, content=body))).text == "ok"
+
+
+def test_the_token_count_is_estimated_from_the_text_when_no_usage_arrives():
+    rep = stream(model_for(lambda r: httpx.Response(200, content=sse(delta("x" * 40, finish="stop")))))
+    assert rep.tokens == 10
+
+
+def test_a_cut_off_reply_reports_finish_reason_length():
+    rep = stream(model_for(lambda r: httpx.Response(200, content=sse(delta("part", finish="length")))))
+    assert rep.finish == "length"
+
+
+def test_the_progress_callback_receives_the_running_token_count():
+    got = []
+
+    async def progress(n):
+        got.append(n)
+
+    stream(model_for(lambda r: httpx.Response(200, content=sse(delta("y" * 80, finish="stop")))), progress)
+    assert got and got[-1] == 20
+
+
+def test_a_401_from_the_service_is_an_account_error():
+    with pytest.raises(ModelError) as e:
+        stream(model_for(lambda r: httpx.Response(401, text="bad key")))
+    assert e.value.account is True and e.value.status == 401
+
+
+def test_a_429_with_retry_after_carries_the_number_of_seconds():
+    with pytest.raises(ModelError) as e:
+        stream(model_for(lambda r: httpx.Response(429, text="slow", headers={"retry-after": "3.5"})))
+    assert e.value.retry_after == 3.5 and e.value.account is False
+
+
+def test_a_retry_after_that_is_not_a_number_is_ignored():
+    with pytest.raises(ModelError) as e:
+        stream(model_for(lambda r: httpx.Response(429, text="slow", headers={"retry-after": "Wed, 21 Oct"})))
+    assert e.value.retry_after is None
+
+
+def test_no_key_stops_the_call_before_any_request_is_made():
+    called = []
+    m = model_for(lambda r: called.append(r) or httpx.Response(200), key="")
+    m.key = ""
+    with pytest.raises(ModelError) as e:
+        stream(m)
+    assert e.value.account is True and called == []
+
+
+def test_a_timeout_becomes_a_plain_model_error():
+    def slow(request):
+        raise httpx.ReadTimeout("slow")
+    with pytest.raises(ModelError, match="took too long"):
+        stream(model_for(slow))
+
+
+def test_a_connection_failure_becomes_a_plain_model_error():
+    def down(request):
+        raise httpx.ConnectError("down")
+    with pytest.raises(ModelError, match="Could not reach"):
+        stream(model_for(down))
+
+
+# ---- the sandbox socket
+
+async def serve(tmp_path, answer):
+    """A fake supervisor on a unix socket: reads one line and writes `answer` back (bytes), or nothing."""
+    path = str(tmp_path / "warm.sock")
+
+    async def handle(reader, writer):
+        line = await reader.readline()
+        handle.got.append(line)
+        if answer is not None:
+            writer.write(answer)
+            await writer.drain()
+        writer.close()
+
+    handle.got = []
+    server = await asyncio.start_unix_server(handle, path)
+    return server, path, handle.got
+
+
+async def test_a_run_sends_the_code_timeout_and_race_and_returns_the_reply(tmp_path):
+    server, path, got = await serve(tmp_path, b'{"out": "hello", "rc": 0, "s": 0.4}\n')
+    async with server:
+        j = await Sandbox(path).run("print(1)", 25, "race-7")
+    assert j == {"out": "hello", "rc": 0, "s": 0.4} and json.loads(got[0]) == {"code": "print(1)", "timeout": 25, "race": "race-7"}
+
+
+async def test_a_fatal_reply_means_the_relay_is_down(tmp_path):
+    server, path, _ = await serve(tmp_path, b'{"fatal": "relay"}\n')
+    async with server:
+        with pytest.raises(SandboxUnavailable, match="key relay"):
+            await Sandbox(path).run("x", 5, "r")
+
+
+async def test_a_supervisor_that_hangs_up_without_answering_is_reported(tmp_path):
+    server, path, _ = await serve(tmp_path, None)
+    async with server:
+        with pytest.raises(SandboxUnavailable, match="stopped in the middle"):
+            await Sandbox(path).run("x", 5, "r")
+
+
+async def test_an_answer_that_is_not_json_is_reported_the_same_way(tmp_path):
+    server, path, _ = await serve(tmp_path, b"not json\n")
+    async with server:
+        with pytest.raises(SandboxUnavailable, match="stopped in the middle"):
+            await Sandbox(path).run("x", 5, "r")
+
+
+async def test_a_missing_socket_means_the_runner_is_restarting(tmp_path):
+    with pytest.raises(SandboxUnavailable, match="restarting"):
+        await Sandbox(str(tmp_path / "nothing.sock")).run("x", 5, "r")
+    with pytest.raises(SandboxUnavailable, match="restarting"):
+        await Sandbox(str(tmp_path / "nothing.sock")).check_runner()
+
+
+async def test_the_runner_check_passes_when_the_supervisor_answers_the_ping(tmp_path):
+    server, path, got = await serve(tmp_path, b"{}\n")
+    async with server:
+        await Sandbox(path).check_runner()
+    assert got[0] == b'{"ping":1}\n'
+
+
+async def test_the_relay_check_passes_on_a_200_and_fails_on_anything_else(monkeypatch):
+    client = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(200, json={"ok": True})))
+    monkeypatch.setattr(engine, "get_client", lambda: client)
+    await Sandbox().check_relay()
+    client2 = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(500)))
+    monkeypatch.setattr(engine, "get_client", lambda: client2)
+    with pytest.raises(SandboxUnavailable, match="key relay"):
+        await Sandbox().check_relay()
+
+
+async def test_the_relay_check_fails_when_the_relay_cannot_be_reached(monkeypatch):
+    def refuse(request):
+        raise httpx.ConnectError("no")
+    client = httpx.AsyncClient(transport=httpx.MockTransport(refuse))
+    monkeypatch.setattr(engine, "get_client", lambda: client)
+    with pytest.raises(SandboxUnavailable, match="key relay"):
+        await Sandbox().check_relay()
+
+
+# ---- races: timing, order and limits
+
+class Spy(FakeSandbox):
+    def __init__(self):
+        super().__init__()
+        self.args = []
+
+    async def run(self, code, timeout, race):
+        self.args.append((timeout, race))
+        return await super().run(code, timeout, race)
+
+
+def writers_prompts(model):
+    return [m for m in model.prompts if m[0]["role"] == "system"]
+
+
+async def test_the_slow_runner_time_adds_writing_running_and_reviewing_at_100_tokens_a_second():
+    model = FakeModel(lambda lane, m: code_block("yes"))   # every reply is 50 tokens
+    final, _, _ = await race(model)
+    # write 0.5 + 50/100, run 0.2, review 0.5 + 50/100
+    assert final["ghost_t"] == pytest.approx(2.2)
+
+
+async def test_a_lane_goes_through_its_steps_in_order():
+    final, events, _ = await race(FakeModel(lambda lane, m: code_block("yes")))
+    steps = [e["type"] for e in events if e.get("lane") == 0]
+    assert steps == ["gen_start", "gen_progress", "gen_done", "run_start", "run_done", "review_start", "review_done", "vote"]
+
+
+async def test_a_generation_event_carries_model_tokens_speed_code_and_finish():
+    _, events, _ = await race(FakeModel(lambda lane, m: code_block("yes")))
+    g = next(e for e in kinds(events, "gen_done") if e["lane"] == 0)
+    assert (g["model"], g["tokens"], g["finish"], g["tps"]) == ("fake-model", 50, "stop", 1000) and "# yes" in g["code"]
+
+
+async def test_the_verdict_event_lists_the_agreeing_lanes_and_the_tally():
+    final, events, _ = await race(FakeModel(lambda lane, m: code_block("yes")))
+    v = kinds(events, "verdict")[0]
+    assert v["lanes"] == final["lanes"] and len(v["lanes"]) == 2 and v["tally"] == {"yes": 2, "no": 0, "blocked": 0}
+
+
+async def test_a_script_is_run_with_the_run_timeout_and_the_race_id():
+    spy = Spy()
+    r = Race("Can I stream with the OpenAI SDK?", "fireworks", lambda e: asyncio.sleep(0), model=FakeModel(lambda l, m: code_block("yes")),
+             sandbox=spy, race_id="race-fixed")
+    await r.run()
+    assert spy.args and all(a == (engine.EXEC_TIMEOUT, "race-fixed") for a in spy.args)
+
+
+async def test_a_race_without_an_id_gets_one_that_starts_with_race():
+    r = Race("Can I stream with the OpenAI SDK?", "fireworks", lambda e: asyncio.sleep(0), model=FakeModel(lambda l, m: code_block("yes")), sandbox=FakeSandbox())
+    assert r.race_id.startswith("race-") and len(r.race_id) == 17
+
+
+async def test_each_lane_is_told_its_own_style_and_variation():
+    model = FakeModel(lambda lane, m: code_block("crash"))
+    await race(model, deadline=3)
+    firsts = {}
+    for m in writers_prompts(model):
+        text = m[1]["content"]
+        for i, var in enumerate(engine.VARIANTS):
+            if text.endswith(f"Variation for this attempt: {var}."):
+                firsts.setdefault(i, text)
+    assert len(firsts) == engine.LANES
+    for i, text in firsts.items():
+        assert engine.VENDORS["fireworks"]["styles"][i] in text
+
+
+async def test_the_system_prompt_carries_the_vendor_name_and_its_facts():
+    model = FakeModel(lambda lane, m: code_block("crash"))
+    events = []
+
+    async def emit(e):
+        events.append(e)
+
+    await Race("Can I get the diff of a pull request?", "github", emit, model=model, sandbox=FakeSandbox(), deadline=3).run()
+    system = writers_prompts(model)[0][0]["content"]
+    assert "Vendor: GitHub API." in system and "github-graphql" in system
+
+
+async def test_a_crashed_script_is_repaired_twice_then_the_lane_gives_up():
+    sb = FakeSandbox()
+    final, events, _ = await race(FakeModel(lambda lane, m: code_block("crash")), sandbox=sb)
+    assert sb.runs == engine.LANES * (engine.REPAIRS + 1) and len(kinds(events, "lane_out")) == engine.LANES
+    assert final["verdict"] == "UNSURE" and "Fewer than two runners" in final["reason"]
+
+
+async def test_the_repair_prompt_hands_back_the_crash_output():
+    model = FakeModel(lambda lane, m: code_block("crash"))
+    await race(model)
+    repairs = [m for m in model.prompts if len(m) > 2]
+    assert repairs and "It failed:" in repairs[0][-1]["content"] and "KeyError" in repairs[0][-1]["content"]
+
+
+async def test_one_agreeing_runner_alone_leans_but_is_no_verdict():
+    def writer(lane, m):
+        return code_block("yes") if lane == 0 else code_block("crash")
+    final, _, _ = await race(FakeModel(writer))
+    assert final["verdict"] == "UNSURE" and final["lean"] == "YES" and final["tally"]["yes"] == 1
+    assert final["evidence"] == "the field was present" and "# yes" in final["code"]
+
+
+async def test_a_unsure_race_with_no_votes_has_no_lean_and_empty_evidence():
+    final, _, _ = await race(FakeModel(lambda lane, m: code_block("crash")))
+    assert final["lean"] is None and final["evidence"] == "" and final["code"] == ""
+
+
+async def test_the_runner_that_voted_first_gives_the_code_and_evidence_shown():
+    def writer(lane, m):
+        return code_block("yes") if lane in (2, 3) else code_block("crash")
+    final, _, _ = await race(FakeModel(writer))
+    assert final["lanes"] == [2, 3] and final["verdict"] == "YES"
+
+
+async def test_an_account_error_is_reported_with_the_paused_message_and_flag():
+    final, events, _ = await race(FakeModel(lambda lane, m: ModelError("key refused", 401, account=True)))
+    assert final["verdict"] == "ERROR" and final["paused"] is True and final["error"] == engine.PAUSED_MESSAGE
+    assert kinds(events, "error")[0]["message"] == engine.PAUSED_MESSAGE
+
+
+async def test_an_error_race_has_no_tally_and_no_code_to_store():
+    final, _, _ = await race(FakeModel(lambda lane, m: ModelError("key refused", 401, account=True)))
+    assert "tally" not in final and "code" not in final
+
+
+async def test_a_verdict_that_arrives_after_the_race_ended_changes_nothing():
+    final, events, r = await race(FakeModel(lambda lane, m: code_block("yes")))
+    before = dict(r.final)
+    await r._vote(5, "NO", "late", "c", "o", 1.0)
+    await r._vote(4, "NO", "late", "c", "o", 1.0)
+    assert r.final == before and len(kinds(events, "verdict")) == 1
+
+
+# ---- the patterns that tell a refusal about the key from a missing feature
+
+def test_these_refusals_are_about_the_key():
+    for text in ("HTTP 401 on /v1/x", "Unauthorized", "requires authentication", "Resource not accessible by personal access token",
+                 "insufficient scope for this call", "this endpoint is not included in your plan", "must have access to the repository"):
+        assert engine.AUTH_REFUSAL.search(text), text
+
+
+def test_these_refusals_are_not_about_the_key():
+    for text in ("404 not found", "model not found", "unknown field 'foo'", "HTTP 422 unprocessable", "the response has no usage field"):
+        assert not engine.AUTH_REFUSAL.search(text), text
+
+
+def test_these_outputs_show_a_script_that_left_by_the_wrong_door():
+    for text in ("Temporary failure in name resolution", "Name or service not known", "Network is unreachable", "unknown vendor 'api'"):
+        assert engine.OFF_ROUTE.search(text), text
+
+
+def test_an_ordinary_error_is_not_an_off_route_error():
+    assert not engine.OFF_ROUTE.search("KeyError: 'choices'")

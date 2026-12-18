@@ -77,6 +77,9 @@ pre{margin:0;background:var(--ink);color:#EDE8DA;border-radius:var(--r-m);paddin
 .sheet .kick{font:600 12.5px/1.4 var(--mono);color:var(--muted);margin:0 0 10px;display:flex;gap:6px 14px;flex-wrap:wrap}
 .sheet h1,.sheet h2.q{font:900 clamp(26px,3.2vw,40px)/1.04 var(--display);font-stretch:74%;text-transform:uppercase;margin:0 0 20px;max-width:24em;text-wrap:balance;overflow-wrap:anywhere}
 .verdict{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px 26px;align-items:center;padding:6px 0 22px;border-bottom:3px double var(--ink);margin-bottom:22px}
+.verdict .stampcol{justify-items:start;align-self:start}
+.verdict .stampnote{text-align:left;max-width:20em}
+.codenote{font:600 13px/1.5 var(--mono);color:var(--ink);margin:0 0 10px}
 .verdict .stamp{opacity:.94;transform:rotate(-5deg);animation:none;font-size:34px;justify-self:start}
 .verdict .ev{font:14px/1.6 var(--mono);overflow-wrap:anywhere;margin:0}
 .verdict .ev b{display:block;font:800 12px/1 var(--display);font-stretch:80%;text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px}
@@ -93,6 +96,8 @@ pre{margin:0;background:var(--ink);color:#EDE8DA;border-radius:var(--r-m);paddin
 .hist li:last-child::after{display:none}
 .hist li.no::before{background:var(--red)}
 .hist li.unsure::before{background:var(--ghost)}
+.hist li.blocked::before{background:var(--amber)}
+.hist li.blocked b{color:var(--amber)}
 .hist b{display:block;color:var(--ink);font:800 13px/1.2 var(--display);font-stretch:85%;text-transform:uppercase;letter-spacing:.04em}
 .hist li.yes b{color:var(--green)}.hist li.no b{color:var(--red)}
 .hist .flip{display:inline-block;margin-top:4px;font:800 11px/1 var(--display);font-stretch:75%;text-transform:uppercase;letter-spacing:.06em;color:var(--red);border:2px solid currentColor;border-radius:4px;padding:3px 5px 2px}
@@ -116,7 +121,7 @@ body.proofmode .race #stage{order:2;margin-top:26px}
 @media (hover:hover){.answered li a:hover{background:rgba(255,255,255,.05)}}
 .answered li a[aria-current]{background:rgba(246,211,60,.12)}
 .chip{display:inline-block;font:800 12px/1 var(--display);font-stretch:75%;text-transform:uppercase;letter-spacing:.06em;padding:6px 8px 5px;border-radius:5px;border:2px solid currentColor;transform:rotate(-3deg);justify-self:start}
-.chip.yes{color:#7FE0A8}.chip.no{color:#FF9B85}.chip.unsure{color:var(--on-field-2);border-style:dashed}
+.chip.yes{color:#7FE0A8}.chip.no{color:#FF9B85}.chip.blocked{color:var(--yellow)}.chip.unsure{color:var(--on-field-2);border-style:dashed}
 .aq{font-weight:600}
 .aq small{display:block;font:12px var(--mono);color:var(--on-field-2);font-weight:400;margin-top:2px}
 .at{font:600 15px var(--mono);font-variant-numeric:tabular-nums;text-align:right}
@@ -185,6 +190,7 @@ body.proofmode .race #stage{order:2;margin-top:26px}
       <button type="button" data-f="all" aria-pressed="true">All</button>
       <button type="button" data-f="YES" aria-pressed="false">Proven</button>
       <button type="button" data-f="NO" aria-pressed="false">Not supported</button>
+      <button type="button" data-f="BLOCKED" aria-pressed="false">Not on this key</button>
       <button type="button" data-f="UNSURE" aria-pressed="false">No verdict</button>
     </div>
   </div>
@@ -228,7 +234,10 @@ tabs.forEach((t, i) => { t.onclick = () => pick(t); t.onkeydown = e => {
   const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d) return;
   const n = tabs[(i + d + tabs.length) % tabs.length]; pick(n); n.focus(); }; });
 
-const VERDICT = {YES: ["yes", "Proven"], NO: ["no", "Not supported"]};
+const VERDICT = {YES: ["yes", "Proven"], NO: ["no", "Not supported"], BLOCKED: ["blocked", "Not on this key"]};
+const MACHINE = "Code for your machine (real API address, your key variable)";
+const AS_RAN = "Code exactly as it ran (the sandbox's relay address and run key)";
+const KEYNOTE = RaceCard.verdict("BLOCKED").note;
 const dateOf = sec => new Date(sec * 1000).toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric", timeZone: "UTC"});
 
 function historyHtml(list) {
@@ -251,10 +260,10 @@ function renderSheet(v, p) {
   const [cls, label] = VERDICT[v.verdict] || ["unsure", "No verdict"];
   const unsure = cls === "unsure", t = v.tally;
   const created = p.created || Date.now() / 1000;
-  const agreed = (v.lanes || []).length || (t ? Math.max(t.yes, t.no) : 0);
+  const agreed = (v.lanes || []).length || (t ? Math.max(t.yes, t.no, t.blocked || 0) : 0);
   const lanes = p.laneCount || 6;
   const how = unsure
-    ? `${lanes} runners${t ? ` (${t.yes} said yes, ${t.no} said no)` : ""}, no two agreed, a reviewer read the code; slow runner computed (${SLOW}).`
+    ? `${lanes} runners${t ? ` (${t.yes} said yes, ${t.no} said no${t.blocked ? `, ${t.blocked} said not on this key` : ""})` : ""}, no two agreed, a reviewer read the code; slow runner computed (${SLOW}).`
     : `${lanes} runners, ${agreed || 2} agreed, a reviewer read the code; slow runner computed (${SLOW}).`;
   const ran = v.code || p.code, mine = v.code_public || p.code_public || ran, out = v.out || p.output;
   let code = mine;
@@ -265,9 +274,10 @@ function renderSheet(v, p) {
   sheet.innerHTML = `
     <p class="kick"><span>Proof</span><span>${esc(names[p.vendor] || p.vendor || "")}</span><span>Checked ${dateOf(created)}</span></p>
     <h1 class="q" id="sheetQ">${esc(p.question || "")}</h1>
-    <div class="verdict"><div class="stamp ${cls === "no" ? "no" : cls === "unsure" ? "unsure" : ""}" aria-hidden="true">${label}<small>${v.t != null ? Number(v.t).toFixed(2) + " s" : ""}${unsure ? "" : " · " + (agreed || 2) + " agreed"}</small></div>
-      <p class="ev"><b>${v.verdict === "YES" ? "Proven: it works." : v.verdict === "NO" ? "Not supported, and here is the server's answer." : "No verdict. PROOF claims nothing."}</b>${esc(why)}${close}</p></div>
-    <div class="blockhead"><h3>${v.verdict === "NO" ? "The code that got this answer" : unsure ? "Closest attempt" : "Working code"}</h3><span class="blockbtns">${ran && mine !== ran ? `<button class="btn btn-quiet btn-small" type="button" id="exact" aria-pressed="false">Show the exact code that ran</button>` : ""}<button class="btn btn-ink btn-small" type="button" id="copy">Copy code</button></span></div>
+    <div class="verdict"><div class="stampcol"><div class="stamp ${cls === "yes" ? "" : cls}" aria-hidden="true">${label}<small>${v.t != null ? Number(v.t).toFixed(2) + " s" : ""}${unsure ? "" : " · " + (agreed || 2) + " agreed"}</small></div>${v.verdict === "BLOCKED" ? `<p class="stampnote">${KEYNOTE}</p>` : ""}</div>
+      <p class="ev"><b>${v.verdict === "YES" ? "Proven: it works." : v.verdict === "NO" ? "Not supported, and here is the server's answer." : v.verdict === "BLOCKED" ? "Not on this key, and here is the server's answer." : "No verdict. PROOF claims nothing."}</b>${esc(why)}${close}</p></div>
+    <div class="blockhead"><h3>${v.verdict === "NO" || v.verdict === "BLOCKED" ? "The code that got this answer" : unsure ? "Closest attempt" : "Working code"}</h3><span class="blockbtns">${ran && mine !== ran ? `<button class="btn btn-quiet btn-small" type="button" id="exact" aria-pressed="false">Show the code exactly as it ran</button>` : ""}<button class="btn btn-ink btn-small" type="button" id="copy">Copy code</button></span></div>
+    <p class="codenote" id="codenote">${ran && mine !== ran ? MACHINE : AS_RAN}</p>
     <pre><code id="code">${esc(mine || "No runner's code passed review.")}</code></pre>
     <h3>${unsure ? "Output" : "Real output"}</h3>
     <pre><code id="out">${esc(out || "—")}</code></pre>
@@ -281,7 +291,8 @@ function renderSheet(v, p) {
     const on = $("exact").getAttribute("aria-pressed") !== "true";
     code = on ? ran : mine; $("code").textContent = code;
     $("exact").setAttribute("aria-pressed", on);
-    $("exact").textContent = on ? "Show the code for your machine" : "Show the exact code that ran";
+    $("codenote").textContent = on ? AS_RAN : MACHINE;
+    $("exact").textContent = on ? "Show the code for your machine" : "Show the code exactly as it ran";
   };
   $("share") && ($("share").onclick = () => navigator.clipboard.writeText(location.origin + "/p/" + p.id).then(() => toast("Link copied")));
   $("again").onclick = () => { $("q").value = p.question || $("q").value; document.querySelector(`input[value="${p.vendor || vendor()}"]`)?.click(); start(); };
@@ -300,7 +311,7 @@ function showDetails(v, log) {
     <div class="sum"><div><b>${Number(v.t).toFixed(2)} s</b><span>ultra-fast${unsure ? "" : ", two agreed"}</span></div><div><b>${ghost}</b><span>${SLOW}</span></div><div><b>${x}</b><span>faster</span></div></div>`;
   const L = log.length ? log : [];
   $("log").innerHTML = L.map(l => `<li><span class="t">${Number(l.t).toFixed(2)}s</span><span class="who">Runner ${l.lane + 1}</span><span>${esc(l.text)}</span></li>`).join("")
-    + `<li><span class="t">${Number(v.t).toFixed(2)}s</span><span class="who">Verdict</span><span>${esc(unsure ? "no two runners agreed" : v.verdict + ", runners " + (v.lanes || []).map(n => n + 1).join(" and ") + " agreed")}</span></li>`;
+    + `<li><span class="t">${Number(v.t).toFixed(2)}s</span><span class="who">Verdict</span><span>${esc(unsure ? "no two runners agreed" : RaceCard.verdict(v.verdict).label + ", runners " + (v.lanes || []).map(n => n + 1).join(" and ") + " agreed")}</span></li>`;
   if (p.id && !p.history) setTimeout(() => fetch("/api/proof/" + encodeURIComponent(p.id)).then(r => r.ok ? r.json() : null).then(j => j?.history && drawHistory(p.id, j.history)).catch(() => {}), 1200);
   loadLists();
 }
@@ -385,7 +396,7 @@ async function open(id, push = true) {
 function markCurrent() { document.querySelectorAll(".answered a").forEach(a => a.toggleAttribute("aria-current", !!current && a.dataset.id === current.id)); }
 function rowsHtml(list) {
   return list.map(p => {
-    const v = p.verdict === "YES" ? ["yes","Proven"] : p.verdict === "NO" ? ["no","Not supported"] : ["unsure","No verdict"];
+    const v = VERDICT[p.verdict] || ["unsure","No verdict"];
     const when = new Date(p.created * 1000).toLocaleDateString("en-GB", {day: "numeric", month: "short"});
     return `<li><a href="/p/${esc(p.id)}" data-id="${esc(p.id)}"><span class="chip ${v[0]}">${v[1]}</span>
       <span class="aq">${esc(p.question)}<small>${esc(names[p.vendor] || p.vendor)}</small></span>

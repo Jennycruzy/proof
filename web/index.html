@@ -34,7 +34,7 @@ h2{font:900 clamp(38px,4.4vw,64px)/.95 var(--display);font-stretch:68%;text-tran
 
 /* results board */
 .board{border-top:3px double var(--ink);border-bottom:3px double var(--ink)}
-.board-row{display:grid;grid-template-columns:minmax(150px,1.3fr) repeat(4,minmax(0,1fr));gap:20px;align-items:baseline;padding:20px 0;border-bottom:1px solid var(--rule)}
+.board-row{display:grid;grid-template-columns:minmax(150px,1.3fr) repeat(var(--cols,4),minmax(0,1fr));gap:20px;align-items:baseline;padding:20px 0;border-bottom:1px solid var(--rule)}
 .board-row:last-child{border-bottom:0}
 .board-row.th{font:800 12px/1.2 var(--display);font-stretch:80%;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:14px 0}
 .board-api{font:800 22px/1.1 var(--display);font-stretch:80%}
@@ -88,7 +88,7 @@ h2{font:900 clamp(38px,4.4vw,64px)/.95 var(--display);font-stretch:68%;text-tran
 .answered li a{display:grid;grid-template-columns:130px minmax(0,1fr) 110px 120px;gap:20px;align-items:center;padding:16px 0;border-bottom:1px solid rgba(255,255,255,.14);text-decoration:none;transition:background-color .15s var(--ease)}
 @media (hover:hover){.answered li a:hover{background:rgba(255,255,255,.05)}}
 .chip{display:inline-block;font:800 12px/1 var(--display);font-stretch:75%;text-transform:uppercase;letter-spacing:.06em;padding:6px 8px 5px;border-radius:5px;border:2px solid currentColor;transform:rotate(-3deg);justify-self:start}
-.chip.yes{color:#7FE0A8}.chip.no{color:#FF9B85}.chip.unsure{color:var(--on-field-2);border-style:dashed}
+.chip.yes{color:#7FE0A8}.chip.no{color:#FF9B85}.chip.blocked{color:var(--yellow)}.chip.unsure{color:var(--on-field-2);border-style:dashed}
 .aq{font-weight:600}
 .aq small{display:block;font:12px var(--mono);color:var(--on-field-2);font-weight:400;margin-top:2px}
 .at{font:600 15px var(--mono);font-variant-numeric:tabular-nums;text-align:right}
@@ -162,7 +162,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 <section class="sheet" id="results"><div class="wrap sec">
   <div class="sec-head">
     <h2 id="resTitle">Benchmark being re-run on the live engine</h2>
-    <p id="resLede">Real developer questions, taken from GitHub issues about Fireworks and the GitHub API, are being raced again on the live engine and checked against a written answer key. The numbers appear here once that run has been scored.</p>
+    <div><p id="resLede">Real developer questions, taken from GitHub issues about Fireworks and the GitHub API, are being raced again on the live engine and checked against a written answer key. The numbers appear here once that run has been scored.</p>
+    <p style="margin-top:16px"><a class="btn btn-ink btn-small" href="/answers">See the answer key</a></p></div>
   </div>
   <div id="resBody" hidden>
     <div class="board" role="table" aria-label="Benchmark results" id="board"></div>
@@ -253,7 +254,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
       document.getElementById("card").innerHTML = `<div class="card" role="group" aria-label="Race card"><div class="card-head"><div class="card-q">Recorded races will appear here.</div></div><p class="card-foot">A race is chosen to show once it has been answered and checked.</p></div>`;
       return;
     }
-    picker.innerHTML = list.map((p, i) => `<button type="button" aria-pressed="false">${p.verdict === "YES" ? "A proven yes" : "An honest no"} · ${Number(p.seconds).toFixed(1)} s</button>`).join("");
+    picker.innerHTML = list.map((p, i) => `<button type="button" aria-pressed="false">${p.verdict === "YES" ? "A proven yes" : p.verdict === "BLOCKED" ? "Not on this key" : "An honest no"} · ${Number(p.seconds).toFixed(1)} s</button>`).join("");
     [...picker.children].forEach((b, i) => b.addEventListener("click", () => loop(i)));
     loop(0);
   }).catch(() => {});
@@ -262,7 +263,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     const ul = document.getElementById("answeredList");
     if (!rows.length) { ul.innerHTML = `<li class="empty">No answered questions have been chosen to show yet.</li>`; return; }
     ul.innerHTML = rows.map(p => {
-      const v = p.verdict === "YES" ? ["yes","Proven"] : p.verdict === "NO" ? ["no","Not supported"] : ["unsure","No verdict"];
+      const rv = RaceCard.verdict(p.verdict), v = [rv.cls, rv.label];
       return `<li><a href="/p/${esc(p.id)}"><span class="chip ${v[0]}">${v[1]}</span>
         <span class="aq">${esc(p.question)}<small>${esc(names[p.vendor] || p.vendor)}</small></span>
         <span class="at">${p.seconds != null ? Number(p.seconds).toFixed(2) + " s" : "—"}<small>ultra-fast</small></span>
@@ -293,19 +294,22 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
   function showStats(st) {
     const t = st && st.measured && st.total;
     if (!t) return;
-    document.getElementById("resTitle").textContent = `Tested on ${num(t.run)} of ${num(t.questions)} real developer questions`;
-    document.getElementById("resLede").textContent = "Questions taken from real GitHub issues about Fireworks and the GitHub API. Two runners had to agree before PROOF said anything, and every answer is checked against a written answer key."
-      + (t.not_scored ? ` ${num(t.not_scored)} of the questions have no settled answer in the key, so they are not counted right or wrong.` : "")
+    const scored = t.right + t.wrong;
+    document.getElementById("resTitle").textContent = `${num(t.right)} of ${num(scored)} scored answers right. ${num(t.wrong)} wrong.`;
+    document.getElementById("resLede").textContent = `${num(t.questions)} real questions raced; ${num(t.not_scored)} have no public source to check against, so they are shown but not scored.`
+      + (t.no_verdict ? ` ${num(t.no_verdict)} ended with no verdict: PROOF claimed nothing there, and the table shows it.` : "")
       + (t.not_run ? ` ${num(t.not_run)} have not been run yet.` : "");
+    const key = !!t.blocked, cols = key ? 5 : 4;
     const rows = Object.entries(st.vendors).map(([id, v]) => `
-      <div class="board-row" role="row">
+      <div class="board-row" role="row" style="--cols:${cols}">
         <span class="board-api" role="cell">${esc(names[id] || id)}<small>${num(v.questions)} questions · ${num(v.run)} run</small></span>
         <span class="big" role="cell" data-l="Right" data-count="${v.right}">${v.right}</span>
         <span class="big${v.wrong ? "" : " zero"}" role="cell" data-l="Wrong" data-count="${v.wrong}">${v.wrong}</span>
         <span class="big" role="cell" data-l="No verdict" data-count="${v.no_verdict}">${v.no_verdict}</span>
+        ${key ? `<span class="big" role="cell" data-l="Not on this key" data-count="${v.blocked || 0}">${v.blocked || 0}</span>` : ""}
         <span class="big" role="cell" data-l="Typical time">${secs(v.median_seconds)}</span>
       </div>`).join("");
-    document.getElementById("board").innerHTML = `<div class="board-row th" role="row"><span role="columnheader">API</span><span role="columnheader">Right</span><span role="columnheader">Wrong</span><span role="columnheader">No verdict</span><span role="columnheader">Typical time</span></div>` + rows;
+    document.getElementById("board").innerHTML = `<div class="board-row th" role="row" style="--cols:${cols}"><span role="columnheader">API</span><span role="columnheader">Right</span><span role="columnheader">Wrong</span><span role="columnheader">No verdict</span>${key ? `<span role="columnheader">Not on this key</span>` : ""}<span role="columnheader">Typical time</span></div>` + rows;
     const bars = document.getElementById("bars");
     bars.innerHTML = (t.median_seconds != null ? bar("Ultra-fast", "Fireworks Nexus, model auto", t.median_seconds, "fast", `${t.median_seconds.toFixed(1)} s typical`) : "")
       + (t.median_slow_seconds != null ? bar("Same tokens, 100 tok/s", "computed from each race", t.median_slow_seconds, "slow", `${t.median_slow_seconds.toFixed(1)} s typical`) : "")

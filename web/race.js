@@ -9,14 +9,32 @@
 
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const fmt = n => Number(n).toLocaleString("en-US");
+  // "deepseek-v4p1-flash-1214-ultrafast" -> "DeepSeek Flash": the short name for a row, the full id goes in a title
   function model(m) {
     if (!m) return "";
-    m = String(m).split("/").pop();
-    if (/deepseek/i.test(m)) return "DeepSeek V4.1 Flash" + (/ultra/i.test(m) ? " · ultra-fast" : "");
-    if (/glm/i.test(m)) return "GLM " + (m.match(/glm-?(\d+)p?(\d*)/i) || []).slice(1).filter(Boolean).join(".");
-    if (/kimi/i.test(m)) return "Kimi " + (m.match(/k(\d+)/i) || ["", ""])[1].replace(/^/, "K");
-    return m;
+    const id = String(m).split("/").pop();
+    const parts = id.replace(/-ultra-?fast$/i, "").replace(/-\d{3,}$/, "").split("-");
+    const ver = t => /^[vk]?\d+(p\d+)*$/i.test(t) ? t.replace(/p/gi, ".").replace(/^v/i, "V").replace(/^k/i, "K") : null;
+    const word = t => t.charAt(0).toUpperCase() + t.slice(1);
+    const brand = parts[0].toLowerCase();
+    const rest = parts.slice(1);
+    if (brand === "deepseek") {
+      const tail = rest.filter(t => !ver(t)).map(word);
+      return "DeepSeek" + (tail.length ? " " + tail.join(" ") : (rest.find(ver) ? " " + ver(rest.find(ver)) : ""));
+    }
+    if (brand === "glm") return "GLM " + rest.map(t => ver(t) || word(t)).join(" ");
+    if (brand === "kimi") return "Kimi " + rest.map(t => ver(t) || word(t)).join(" ");
+    return id.length > 22 ? id.slice(0, 21) + "…" : id;
   }
+  const modelFull = m => m ? String(m).split("/").pop() : "";
+  // what each verdict is called and says, shared by the card, the proof page and the lists
+  const VERDICTS = {
+    YES: { cls: "yes", label: "Proven", note: "" },
+    NO: { cls: "no", label: "Not supported", note: "" },
+    BLOCKED: { cls: "blocked", label: "Not on this key", note: "The API refused this key or plan. The feature may exist on other plans." },
+  };
+  const verdictOf = v => VERDICTS[v] || { cls: "unsure", label: "No verdict", note: "" };
+  const VOTE_WORD = { YES: "yes", NO: "no", BLOCKED: "not on key" };
 
   window.RaceCard = function (root, opts = {}) {
     root.innerHTML = `
@@ -24,15 +42,16 @@
         <div class="card-head">
           <div><div class="card-kicker"><span data-k="vendor"></span><span data-k="mode"></span></div>
           <div class="card-q" data-k="q"></div></div>
-          <div class="clock"><b data-k="clock" class="tab">0.00</b><small data-k="clocksub">seconds</small></div>
+          <div class="clocks"><div class="clock"><b data-k="clock" class="tab">0.00</b><small data-k="clocksub">seconds</small></div>
+          <div class="clock peak" data-k="peakbox" hidden><b class="tab"><span data-k="peak">0</span><i> tok/s</i></b><small>peak speed</small></div></div>
         </div>
         <ol class="runners" data-k="runners"></ol>
-        <div class="result" aria-live="polite"><div class="evidence" data-k="ev"></div><div class="stamp" data-k="stamp" aria-hidden="true"></div></div>
+        <div class="result" aria-live="polite"><div class="evidence" data-k="ev"></div><div class="stampcol"><div class="stamp" data-k="stamp" aria-hidden="true"></div><p class="stampnote" data-k="note"></p></div></div>
         ${opts.foot ? `<p class="card-foot">${opts.foot}</p>` : ""}
       </div>`;
     const $ = k => root.querySelector(`[data-k="${k}"]`);
     const card = root.querySelector(".card");
-    let run = 0, lanes = [], ghost, raf = 0, clockFn = () => 0, verdict = null, ghostT = null, ghostAt = null, ghostFrom = 0, firstTokens = 0, onEnd = null, log = [], ghostTps = 100;
+    let run = 0, lanes = [], ghost, raf = 0, clockFn = () => 0, verdict = null, ghostT = null, ghostAt = null, ghostFrom = 0, firstTokens = 0, onEnd = null, log = [], ghostTps = 100, peak = 0, modeLabel = "", isLive = false;
 
     function row(i, name, sub, isGhost) {
       const li = document.createElement("li");
@@ -40,11 +59,11 @@
       if (isGhost) li.title = SLOW_NOTE;
       li.style.animationDelay = reduce ? "0ms" : (i * 55) + "ms";
       li.innerHTML = `<span class="num" aria-hidden="true">${isGhost ? "S" : i + 1}</span>
-        <span class="who">${esc(name)}<small>${esc(sub)}</small></span>
+        <span class="who"><span class="l1"><b class="mdl">${esc(name)}</b><span class="tps" hidden></span></span><small>${esc(sub)}</small></span>
         <span class="rail" aria-hidden="true"><i class="trail"></i><i class="horse"></i></span>
         <span class="state dim">${isGhost ? "Writing" : "On the line"}</span>`;
       $("runners").appendChild(li);
-      return { el: li, sub: li.querySelector("small"), st: li.querySelector(".state"), d: 0, phase: "w", from: 0, tokens: 0, exp: 1400, attempt: 0, done: false };
+      return { el: li, name, subtxt: sub, mdl: li.querySelector(".mdl"), tps: li.querySelector(".tps"), who: li.querySelector(".who"), sub: li.querySelector("small"), st: li.querySelector(".state"), d: 0, phase: "w", from: 0, tokens: 0, exp: 1400, attempt: 0, done: false };
     }
     function setState(r, txt, cls) {
       r.st.textContent = txt;
@@ -59,14 +78,20 @@
       $("runners").innerHTML = "";
       $("q").textContent = meta.question || "";
       $("vendor").textContent = meta.vendorName || "";
+      isLive = !!meta.live; modeLabel = meta.modeLabel || "";
       $("mode").innerHTML = meta.live ? `<span class="live-dot">Live</span>` : (meta.modeLabel ? esc(meta.modeLabel) : "");
+      $("peakbox").hidden = true; $("note").textContent = "";
       $("clock").textContent = "0.00"; $("clocksub").textContent = "seconds";
       $("ev").className = "evidence"; $("ev").innerHTML = "";
       $("stamp").className = "stamp"; $("stamp").innerHTML = "";
       card.classList.remove("thud");
-      verdict = null; ghostT = null; ghostAt = null; ghostFrom = 0; firstTokens = 0; log = []; ghostTps = 100;
+      verdict = null; ghostT = null; ghostAt = null; ghostFrom = 0; firstTokens = 0; log = []; ghostTps = 100; peak = 0;
       lanes = RUNNERS.map(([n, s], i) => row(i, n, s));
       ghost = row(6, "Slow runner", "same tokens at 100 tok/s", true);
+    }
+    // the race has ended: the label says so, for a live race and for a replay alike
+    function finished() {
+      $("mode").innerHTML = `<span class="done-dot">Finished</span>` + (isLive || !modeLabel ? "" : `<span class="was">${esc(modeLabel)}</span>`);
     }
 
     function push(e) {
@@ -111,7 +136,14 @@
           if (!r || r.done) return;
           r.tokens = r.exp = e.tokens || r.exp;
           if (!firstTokens) firstTokens = e.tokens;
-          r.sub.textContent = `${model(e.model)}${e.tps ? " · " + fmt(e.tps) + " tok/s" : ""}`;
+          if (e.model) {   // the row shows the model and the speed it really wrote at; nothing when the race did not record it
+            r.mdl.textContent = model(e.model);
+            r.sub.textContent = `${r.name} · ${r.subtxt}`;
+            r.tps.hidden = !e.tps;
+            r.tps.textContent = e.tps ? `${fmt(e.tps)} tok/s` : "";
+            r.who.title = `${modelFull(e.model)}${e.tps ? " · " + fmt(e.tps) + " tok/s" : ""}`;
+          }
+          if (e.tps > peak) { peak = e.tps; $("peak").textContent = fmt(peak); $("peakbox").hidden = false; }
           log.push({ t: e.t, lane: e.lane, text: `wrote ${fmt(e.tokens)} tokens in ${e.secs}s on ${model(e.model)}${e.tps ? " (" + fmt(e.tps) + " tok/s)" : ""}` });
           if (e.finish === "length") log.push({ t: e.t, lane: e.lane, text: "its script was cut off before the end, so it writes a shorter one" });
           break;
@@ -126,7 +158,7 @@
           break;
         case "review_start":
           if (!r || r.done) return;
-          r.phase = "c"; r.from = e.t; setState(r, `Reviewer checks ${e.verdict}`, { check: 1 });
+          r.phase = "c"; r.from = e.t; setState(r, `Reviewing ${VOTE_WORD[e.verdict] || e.verdict}`, { check: 1 });
           break;
         case "review_done":
           if (!r || r.done) return;
@@ -135,8 +167,8 @@
         case "vote":
           if (!r) return;
           r.done = true; r.phase = "v"; draw(r, 1);
-          r.el.classList.add("agree"); r.el.classList.toggle("no", e.verdict === "NO");
-          setState(r, e.verdict === "YES" ? "Proved it" : "Says no");
+          r.el.classList.add("agree"); r.el.classList.toggle("no", e.verdict === "NO"); r.el.classList.toggle("blocked", e.verdict === "BLOCKED");
+          setState(r, e.verdict === "YES" ? "Proved it" : e.verdict === "BLOCKED" ? "Not on this key" : "Says no");
           log.push({ t: e.t, lane: e.lane, text: `passed review: ${e.verdict} (vote ${e.count} of 2)` });
           break;
         case "lane_out":
@@ -162,11 +194,13 @@
       $("clock").textContent = Number(e.t).toFixed(2);
       $("clocksub").textContent = e.verdict === "UNSURE" ? "no agreement" : "winning time";
       const st = $("stamp"), ev = $("ev"), t = e.tally;
-      const label = e.verdict === "YES" ? "Proven" : e.verdict === "NO" ? "Not supported" : "No verdict";
-      const split = t ? `${t.yes} yes · ${t.no} no` : "";
+      const vd = verdictOf(e.verdict), label = vd.label;
+      const split = t ? `${t.yes} yes · ${t.no} no` + (t.blocked ? ` · ${t.blocked} not on key` : "") : "";
       const sub = e.verdict === "UNSURE" ? (split || "nothing claimed") : `${Number(e.t).toFixed(2)} s · 2 agreed`;
       st.innerHTML = `${label}<small>${sub}</small>`;
-      st.className = "stamp on" + (e.verdict === "NO" ? " no" : e.verdict === "UNSURE" ? " unsure" : "");
+      st.className = "stamp on" + (vd.cls === "yes" ? "" : " " + vd.cls);
+      $("note").textContent = vd.note;
+      finished();
       if (!reduce) { void card.offsetWidth; card.classList.add("thud"); }
       if (e.verdict === "UNSURE") {
         const why = e.reason || "Every attempt failed or was sent back by the reviewer, so PROOF claims nothing.";
@@ -193,6 +227,7 @@
       $("ev").innerHTML = `<b>This race could not run</b>${esc(e.message || "Something went wrong on our side. Please try again.")}`;
       $("ev").className = "evidence on";
       setState(ghost, "—", { dim: 1 });
+      finished();
       endAnimation();
       opts.onError?.(e);
     }
@@ -272,5 +307,6 @@
     fetch("/api/health").then(x => x.json()).then(j => { bar.hidden = !j.paused; }).catch(() => {});
   };
   window.RaceCard.model = model;
+  window.RaceCard.verdict = verdictOf;
   window.RaceCard.esc = esc;
 })();

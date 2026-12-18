@@ -4,7 +4,7 @@
 :root{
   --field:#123F8C; --field-2:#0D2F6B; --field-3:#0A2556; --on-field:#DCE6FA; --on-field-2:#C0CEEC;
   --paper:#FBF8EF; --paper-2:#F3EEDF; --ink:#16130D; --muted:#5D574B; --rule:#E3DCC8; --rule-2:#CFC6AE;
-  --yellow:#F6D33C; --red:#C8321C; --red-2:#A9280F; --green:#1C7A4A; --ghost:#6E6755;
+  --yellow:#F6D33C; --amber:#7A5600; --red:#C8321C; --red-2:#A9280F; --green:#1C7A4A; --ghost:#6E6755;
   --display:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;
   --mono:"Spline Sans Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
   --ease:cubic-bezier(0.23,1,0.32,1); --ease-io:cubic-bezier(0.77,0,0.175,1);
@@ -60,27 +60,37 @@ button,input,select,textarea{font:inherit;color:inherit}
 @media (hover:hover){.btn:hover .arrow{transform:translateX(3px)}}
 
 /* ============ THE RACE CARD ============ */
-.card{background:var(--paper);color:var(--ink);border-radius:6px;padding:26px 28px 22px;box-shadow:var(--shadow-card);position:relative;
+.card{container:card / inline-size;background:var(--paper);color:var(--ink);border-radius:6px;padding:26px 28px 22px;box-shadow:var(--shadow-card);position:relative;
   -webkit-mask:radial-gradient(circle 7px at 7px 50%,transparent 98%,#000) -7px 0/100% 22px repeat-y;
           mask:radial-gradient(circle 7px at 7px 50%,transparent 98%,#000) -7px 0/100% 22px repeat-y}
 .card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;border-bottom:3px double var(--ink);padding-bottom:14px;margin-bottom:4px}
 .card-kicker{font:800 13px/1 var(--display);font-stretch:72%;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .live-dot{display:inline-flex;align-items:center;gap:6px;color:var(--red)}
+.done-dot{color:var(--ink)}
+.done-dot::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:currentColor}
+.card-kicker .was{color:var(--muted);font-weight:700;margin-left:10px}
 .live-dot::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;animation:pulse 1.2s var(--ease) infinite}
 @keyframes pulse{50%{opacity:.25}}
 .card-q{font:800 23px/1.18 var(--display);font-stretch:82%;margin-top:8px;max-width:26em;text-wrap:balance;overflow-wrap:anywhere}
+.clocks{display:flex;gap:clamp(16px,2.4vw,30px);align-items:flex-start;justify-content:flex-end;flex:none}
+.clocks [hidden]{display:none}
 .clock{text-align:right;white-space:nowrap;flex:none}
+.clock.peak b i{font:500 .42em/1 var(--mono);font-style:normal;letter-spacing:0;color:var(--muted)}
 .clock b{display:block;font:600 34px/1 var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .clock small{display:block;font:500 11.5px/1.2 var(--mono);color:var(--muted);margin-top:7px}
 
 .runners{list-style:none;margin:0;padding:0}
-.runner{display:grid;grid-template-columns:30px minmax(96px,150px) minmax(0,1fr) 112px;gap:12px;align-items:center;padding:9px 0;
+.runner{display:grid;grid-template-columns:30px minmax(176px,210px) minmax(0,1fr) 124px;gap:12px;align-items:center;padding:9px 0;
   border-bottom:1px solid var(--rule);font:12.5px/1.3 var(--mono);
   clip-path:inset(0 0 100% 0);animation:print .28s var(--ease) forwards}
 @keyframes print{to{clip-path:inset(0 0 -2px 0)}}
 .num{font:900 17px/1 var(--display);font-stretch:68%;width:28px;height:28px;display:grid;place-items:center;border:2px solid var(--ink);border-radius:50%;
   transition:background-color .18s var(--ease),border-color .18s var(--ease),color .18s var(--ease)}
-.who{font-weight:600;font-size:13px;overflow:hidden}
+.who{font-weight:600;font-size:13px;min-width:0}
+.who .l1{display:flex;flex-wrap:wrap;column-gap:8px;align-items:baseline}
+.who .mdl{font-weight:700;overflow-wrap:anywhere}
+.who .tps{font-weight:500;color:var(--muted);white-space:nowrap}
+.who .tps[hidden]{display:none}
 .who small{display:block;color:var(--muted);font-weight:400;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rail{position:relative;height:16px;container-type:inline-size}
 .rail::before{content:"";position:absolute;left:0;right:0;top:7px;height:2px;background:repeating-linear-gradient(90deg,var(--rule-2) 0 6px,transparent 6px 10px)}
@@ -100,6 +110,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 .runner.agree.no .num{background:var(--red);border-color:var(--red)}
 .runner.agree .state{color:var(--green)}
 .runner.agree.no .state{color:var(--red)}
+.runner.agree.blocked .horse,.runner.agree.blocked .trail{background:var(--amber)}
+.runner.agree.blocked .horse{box-shadow:0 0 0 3px var(--paper),0 0 0 7px rgba(122,86,0,.22)}
+.runner.agree.blocked .num{background:var(--amber);border-color:var(--amber);color:#fff}
+.runner.agree.blocked .state{color:var(--amber)}
 .runner.out{color:var(--ghost)}
 .runner.out .horse,.runner.out .trail{background:var(--ghost)}
 .runner.out .num{border-color:var(--ghost);color:var(--ghost)}
@@ -120,6 +134,10 @@ button,input,select,textarea{font:inherit;color:inherit}
   mix-blend-mode:multiply}
 .stamp small{display:block;font:600 11px/1.2 var(--mono);text-transform:none;letter-spacing:0;margin-top:5px}
 .stamp.no{color:var(--red)}
+.stamp.blocked{color:var(--amber)}
+.stampcol{display:grid;justify-items:end;gap:10px;min-width:0}
+.stampnote{margin:0;font:500 11.5px/1.45 var(--mono);color:var(--muted);text-align:right;max-width:24em}
+.stampnote:empty{display:none}
 .stamp.unsure{color:var(--muted);border-style:dashed}
 .stamp.on{animation:stamp .2s var(--ease) forwards}
 @keyframes stamp{to{opacity:.94;transform:rotate(-7deg) scale(1)}}
@@ -130,16 +148,23 @@ button,input,select,textarea{font:inherit;color:inherit}
 @media (max-width:760px){
   .card{padding:18px 16px 16px}
   .card-head{flex-direction:column;gap:12px}
+  .clocks{justify-content:flex-start;flex-wrap:wrap;flex:0 1 auto;max-width:100%;gap:8px 22px}
   .clock{text-align:left;display:flex;align-items:baseline;gap:10px}
   .clock b{font-size:28px}
   .card-q{font-size:19px}
+}
+/* a narrow card, wherever it sits: name and speed on top, the track and the state underneath */
+@container card (max-width:560px){
   .runner{grid-template-columns:28px minmax(0,1fr) auto;row-gap:6px}
-  .runner .rail{grid-column:1 / -1;grid-row:2}
-  .runner .state{grid-row:1;grid-column:3}
-  .who small{max-width:none}
+  .runner .who{grid-column:2 / -1;grid-row:1}
+  .runner .rail{grid-column:1 / 3;grid-row:2}
+  .runner .state{grid-row:2;grid-column:3;max-width:11.5em}
   .result{grid-template-columns:1fr;min-height:0}
+  .stampcol{justify-items:start}
+  .stampnote{text-align:left}
   .stamp{justify-self:start;font-size:26px}
 }
+.who small{max-width:none}
 
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}

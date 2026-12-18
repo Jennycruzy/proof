@@ -68,8 +68,41 @@ pre{margin:0;background:var(--ink);color:#EDE8DA;border-radius:var(--r-m);paddin
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);opacity:0;background:var(--ink);color:var(--paper);font:600 14px var(--mono);padding:12px 16px;border-radius:10px;pointer-events:none;transition:opacity .2s var(--ease),transform .2s var(--ease);z-index:50}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 
+/* proof sheet: what a prospect sees first when they open a link */
+.race{display:flex;flex-direction:column;min-width:0}
+.race #stage{order:1}.race #proof{order:2}.race .details{order:3}
+.sheet{margin-top:26px;background:var(--paper);color:var(--ink);border-radius:var(--r-l);padding:clamp(20px,3vw,34px);box-shadow:0 24px 50px -28px rgba(0,0,0,.6)}
+.sheet[hidden]{display:none}
+.sheet .kick{font:600 12.5px/1.4 var(--mono);color:var(--muted);margin:0 0 10px;display:flex;gap:6px 14px;flex-wrap:wrap}
+.sheet h1,.sheet h2.q{font:900 clamp(26px,3.2vw,40px)/1.04 var(--display);font-stretch:74%;text-transform:uppercase;margin:0 0 20px;max-width:24em;text-wrap:balance;overflow-wrap:anywhere}
+.verdict{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px 26px;align-items:center;padding:6px 0 22px;border-bottom:3px double var(--ink);margin-bottom:22px}
+.verdict .stamp{opacity:.94;transform:rotate(-5deg);animation:none;font-size:34px;justify-self:start}
+.verdict .ev{font:14px/1.6 var(--mono);overflow-wrap:anywhere;margin:0}
+.verdict .ev b{display:block;font:800 12px/1 var(--display);font-stretch:80%;text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px}
+.sheet h3{font:800 13px/1 var(--display);font-stretch:80%;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px}
+.sheet .blockhead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 10px}
+.sheet .blockhead h3{margin:0}
+.sheet pre{margin:0 0 24px}
+.how{font:13px/1.6 var(--mono);color:var(--muted);margin:0 0 22px;padding:12px 14px;background:var(--paper-2);border-radius:var(--r-s)}
+.hist{list-style:none;margin:0 0 20px;padding:2px 2px 8px;display:flex;gap:0;overflow-x:auto}
+.hist li{flex:none;position:relative;min-width:128px;padding:20px 12px 0 0;font:12px/1.35 var(--mono);color:var(--muted)}
+.hist li::before{content:"";position:absolute;left:0;top:6px;width:11px;height:11px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px var(--paper)}
+.hist li::after{content:"";position:absolute;left:11px;right:0;top:11px;height:2px;background:var(--rule-2)}
+.hist li:last-child::after{display:none}
+.hist li.no::before{background:var(--red)}
+.hist li.unsure::before{background:var(--ghost)}
+.hist b{display:block;color:var(--ink);font:800 13px/1.2 var(--display);font-stretch:85%;text-transform:uppercase;letter-spacing:.04em}
+.hist li.yes b{color:var(--green)}.hist li.no b{color:var(--red)}
+.hist .flip{display:inline-block;margin-top:4px;font:800 11px/1 var(--display);font-stretch:75%;text-transform:uppercase;letter-spacing:.06em;color:var(--red);border:2px solid currentColor;border-radius:4px;padding:3px 5px 2px}
+body.proofmode .desk{grid-template-columns:minmax(0,1fr);max-width:980px;margin-inline:auto}
+body.proofmode .ask{order:2;position:static}
+body.proofmode .race{order:1}
+body.proofmode .race #proof{order:1;margin-top:0}
+body.proofmode .race #stage{order:2;margin-top:26px}
+
 /* gallery */
 .gallery{padding-block:24px 96px;border-top:1px solid rgba(255,255,255,.12)}
+.g-head[hidden]{display:none}
 .g-head{display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap;margin:40px 0 22px}
 .g-head h2{font:900 clamp(34px,3.6vw,52px)/.95 var(--display);font-stretch:68%;text-transform:uppercase;margin:0}
 .filters{display:flex;gap:8px;flex-wrap:wrap}
@@ -95,6 +128,7 @@ pre{margin:0;background:var(--ink);color:#EDE8DA;border-radius:var(--r-m);paddin
   .ask{position:static}
 }
 @media (max-width:760px){
+  .verdict{grid-template-columns:1fr}
   .nav .links a.hide-s{display:none}
   .sum{grid-template-columns:1fr 1fr}
   .logl li{grid-template-columns:48px 70px minmax(0,1fr)}
@@ -114,7 +148,7 @@ pre{margin:0;background:var(--ink);color:#EDE8DA;border-radius:var(--r-m);paddin
 <main class="wrap">
   <div class="desk">
     <form class="ask" id="ask" novalidate>
-      <h1>Start a race</h1>
+      <h1 id="askH">Start a race</h1>
       <p class="hint">Ask what a developer would ask: can it do this, with this library?</p>
       <span class="lbl" id="apiLbl">API</span>
       <div class="seg" role="radiogroup" aria-labelledby="apiLbl" id="vendors"></div>
@@ -127,18 +161,15 @@ pre{margin:0;background:var(--ink);color:#EDE8DA;border-radius:var(--r-m);paddin
       <p class="safe">Code runs in a sealed sandbox with no internet. Your question and its result are saved. Short, plain questions also appear in the visitors' list below.</p>
     </form>
 
-    <section aria-label="Race">
+    <section class="race" aria-label="Race">
       <div id="stage"><div class="blank"><h2>Six runners are on the line.</h2><p>Ask a question, or open one from the answered list below to replay it at true speed.</p></div></div>
+      <article class="sheet" id="proof" aria-label="Proof" hidden></article>
       <div class="details" id="details" hidden>
-        <div class="tabs" role="tablist" aria-label="Proof details">
-          <button role="tab" id="t-sum" aria-controls="p-sum" aria-selected="true">The answer</button>
-          <button role="tab" id="t-code" aria-controls="p-code" aria-selected="false" tabindex="-1">Winning code</button>
-          <button role="tab" id="t-out" aria-controls="p-out" aria-selected="false" tabindex="-1">Output</button>
+        <div class="tabs" role="tablist" aria-label="Race details">
+          <button role="tab" id="t-sum" aria-controls="p-sum" aria-selected="true">Timing</button>
           <button role="tab" id="t-log" aria-controls="p-log" aria-selected="false" tabindex="-1">Race log</button>
         </div>
         <div class="panel" role="tabpanel" id="p-sum" aria-labelledby="t-sum"></div>
-        <div class="panel" role="tabpanel" id="p-code" aria-labelledby="t-code" hidden><pre><code id="code"></code></pre><div class="tools"><button class="btn btn-ink btn-small" type="button" id="copy">Copy code</button></div></div>
-        <div class="panel" role="tabpanel" id="p-out" aria-labelledby="t-out" hidden><pre><code id="out"></code></pre></div>
         <div class="panel" role="tabpanel" id="p-log" aria-labelledby="t-log" hidden><ol class="logl" id="log"></ol></div>
       </div>
     </section>
@@ -195,32 +226,75 @@ tabs.forEach((t, i) => { t.onclick = () => pick(t); t.onkeydown = e => {
   const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d) return;
   const n = tabs[(i + d + tabs.length) % tabs.length]; pick(n); n.focus(); }; });
 
+const VERDICT = {YES: ["yes", "Proven"], NO: ["no", "Not supported"]};
+const dateOf = sec => new Date(sec * 1000).toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric", timeZone: "UTC"});
+
+function historyHtml(list) {
+  return list.map(h => {
+    const v = VERDICT[h.verdict] || ["unsure", "No verdict"];
+    return `<li class="${v[0]}"><b>${v[1]}</b>${dateOf(h.checked)}${h.seconds != null ? " · " + Number(h.seconds).toFixed(1) + " s" : ""}${h.flag ? `<br><span class="flip">Changed from proven</span>` : ""}</li>`;
+  }).join("");
+}
+function drawHistory(id, list) {
+  const ol = $("hist");
+  if (!ol || $("proof").dataset.id !== id || !list?.length) return;
+  ol.innerHTML = historyHtml(list.slice(-12));
+  ol.scrollLeft = ol.scrollWidth;
+}
+
+// the proof, written for someone who never saw PROOF: question, verdict, date, code, output, how it was checked
+function renderSheet(v, p) {
+  const sheet = $("proof");
+  if (sheet.dataset.id === p.id && sheet.dataset.done) return;
+  const [cls, label] = VERDICT[v.verdict] || ["unsure", "No verdict"];
+  const unsure = cls === "unsure", t = v.tally;
+  const created = p.created || Date.now() / 1000;
+  const agreed = (v.lanes || []).length || (t ? Math.max(t.yes, t.no) : 0);
+  const lanes = p.laneCount || 6;
+  const how = unsure
+    ? `${lanes} runners${t ? ` (${t.yes} said yes, ${t.no} said no)` : ""}, no two agreed, a reviewer read the code; slow runner computed (${SLOW}).`
+    : `${lanes} runners, ${agreed || 2} agreed, a reviewer read the code; slow runner computed (${SLOW}).`;
+  const code = v.code || p.code, out = v.out || p.output;
+  const why = unsure ? (v.reason || "No two runners reached the same answer and passed review in time.") : (v.evidence || "");
+  const close = unsure && v.evidence ? `<br>Closest attempt: ${esc(v.evidence)}` : "";
+  const h = p.history?.length ? p.history : [{verdict: v.verdict, seconds: v.t, checked: created}];
+  sheet.dataset.id = p.id || ""; sheet.dataset.done = "1";
+  sheet.innerHTML = `
+    <p class="kick"><span>Proof</span><span>${esc(names[p.vendor] || p.vendor || "")}</span><span>Checked ${dateOf(created)}</span></p>
+    <h1 class="q" id="sheetQ">${esc(p.question || "")}</h1>
+    <div class="verdict"><div class="stamp ${cls === "no" ? "no" : cls === "unsure" ? "unsure" : ""}" aria-hidden="true">${label}<small>${v.t != null ? Number(v.t).toFixed(2) + " s" : ""}${unsure ? "" : " · " + (agreed || 2) + " agreed"}</small></div>
+      <p class="ev"><b>${v.verdict === "YES" ? "Proven: it works." : v.verdict === "NO" ? "Not supported, and here is the server's answer." : "No verdict. PROOF claims nothing."}</b>${esc(why)}${close}</p></div>
+    <div class="blockhead"><h3>${v.verdict === "NO" ? "The code that got this answer" : unsure ? "Closest attempt" : "Working code"}</h3><button class="btn btn-ink btn-small" type="button" id="copy">Copy code</button></div>
+    <pre><code id="code">${esc(code || "No runner's code passed review.")}</code></pre>
+    <h3>${unsure ? "Output" : "Real output"}</h3>
+    <pre><code id="out">${esc(out || "—")}</code></pre>
+    <p class="how"><b>How this was checked:</b> ${how}</p>
+    <h3>Checked on</h3>
+    <ol class="hist" id="hist" aria-label="Every check of this question">${historyHtml(h.slice(-12))}</ol>
+    <div class="tools">${p.id ? `<button class="btn btn-ink btn-small" type="button" id="share">Copy link</button>` : ""}<button class="btn btn-quiet btn-small" type="button" id="again">Race it again</button></div>`;
+  sheet.hidden = false;
+  $("copy").onclick = () => navigator.clipboard.writeText(code || "").then(() => toast("Code copied"));
+  $("share") && ($("share").onclick = () => navigator.clipboard.writeText(location.origin + "/p/" + p.id).then(() => toast("Link copied")));
+  $("again").onclick = () => { $("q").value = p.question || $("q").value; document.querySelector(`input[value="${p.vendor || vendor()}"]`)?.click(); start(); };
+  $("hist").scrollLeft = $("hist").scrollWidth;
+}
+
 function showDetails(v, log) {
+  const p = current || {};
   const d = $("details"); d.hidden = false; requestAnimationFrame(() => d.classList.add("on"));
   pick(tabs[0]);
-  const p = current || {};
-  const unsure = v.verdict === "UNSURE", t = v.tally;
-  const label = v.verdict === "YES" ? "Proven: it works." : v.verdict === "NO" ? "Not supported, and here is the server's answer." : "No verdict. PROOF claims nothing.";
+  renderSheet(v, p);
+  const unsure = v.verdict === "UNSURE";
   const ghost = v.ghost_t ? `${Number(v.ghost_t).toFixed(1)} s` : "—";
   const x = v.ghost_t && v.t ? (v.ghost_t / v.t).toFixed(1) + "×" : "—";
-  const why = v.evidence || (unsure ? (v.reason || "No two runners reached the same answer and passed review in time.") : "");
-  const split = unsure && t ? `<p class="ev-full" style="margin-top:8px">${esc(t.yes + " runner" + (t.yes === 1 ? "" : "s") + " said yes, " + t.no + " said no.")}</p>` : "";
   $("p-sum").innerHTML = `
-    <div class="sum"><div><b>${Number(v.t).toFixed(2)} s</b><span>ultra-fast${unsure ? "" : ", two agreed"}</span></div><div><b>${ghost}</b><span>${SLOW}</span></div><div><b>${x}</b><span>faster</span></div></div>
-    <p style="font:800 22px/1.2 var(--display);font-stretch:85%;margin:0 0 10px">${esc(label)}</p>
-    <p class="ev-full">${esc(unsure && v.reason ? v.reason : why)}</p>${split}${unsure && v.evidence ? `<p class="ev-full" style="margin-top:8px">${esc("Closest attempt: " + v.evidence)}</p>` : ""}
-    <div class="tools">${p.id ? `<button class="btn btn-ink btn-small" type="button" id="share">Copy link</button>` : ""}<button class="btn btn-quiet btn-small" type="button" id="again">Race it again</button>${p.id ? `<button class="btn btn-quiet btn-small" type="button" id="replay">Replay</button>` : ""}</div>`;
-  $("code").textContent = v.code || "No runner's code passed review.";
-  $("out").textContent = v.out || "—";
+    <div class="sum"><div><b>${Number(v.t).toFixed(2)} s</b><span>ultra-fast${unsure ? "" : ", two agreed"}</span></div><div><b>${ghost}</b><span>${SLOW}</span></div><div><b>${x}</b><span>faster</span></div></div>`;
   const L = log.length ? log : [];
   $("log").innerHTML = L.map(l => `<li><span class="t">${Number(l.t).toFixed(2)}s</span><span class="who">Runner ${l.lane + 1}</span><span>${esc(l.text)}</span></li>`).join("")
     + `<li><span class="t">${Number(v.t).toFixed(2)}s</span><span class="who">Verdict</span><span>${esc(unsure ? "no two runners agreed" : v.verdict + ", runners " + (v.lanes || []).map(n => n + 1).join(" and ") + " agreed")}</span></li>`;
-  $("share") && ($("share").onclick = () => navigator.clipboard.writeText(location.origin + "/p/" + p.id).then(() => toast("Link copied")));
-  $("again").onclick = () => { $("q").value = p.question || $("q").value; document.querySelector(`input[value="${p.vendor || vendor()}"]`)?.click(); start(); };
-  $("replay") && ($("replay").onclick = () => open(p.id, false));
+  if (p.id && !p.history) setTimeout(() => fetch("/api/proof/" + encodeURIComponent(p.id)).then(r => r.ok ? r.json() : null).then(j => j?.history && drawHistory(p.id, j.history)).catch(() => {}), 1200);
   loadLists();
 }
-$("copy").onclick = () => navigator.clipboard.writeText($("code").textContent).then(() => toast("Code copied"));
 
 // follow a race that is running now: from the start, or by opening its link while it runs
 function watch(id, question, vendorId) {
@@ -243,7 +317,7 @@ async function start(ev) {
   const q = $("q").value.trim();
   if (q.length < 8) { say("Write the question in a full sentence (8 characters or more).", true); $("q").focus(); return; }
   $("go").disabled = true; say("Lining up the runners…");
-  $("details").classList.remove("on"); $("details").hidden = true;
+  $("details").classList.remove("on"); $("details").hidden = true; leaveProof();
   try {
     const r = await fetch("/api/race", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question: q, vendor: vendor()})});
     const j = await r.json().catch(() => ({}));
@@ -263,9 +337,17 @@ $("ask").addEventListener("submit", start);
 $("q").addEventListener("input", () => $("n").textContent = $("q").value.length);
 $("q").addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) start(e); });
 
+function leaveProof() {
+  document.body.classList.remove("proofmode"); $("askH").removeAttribute("role"); $("askH").removeAttribute("aria-level");
+  const sheet = $("proof"); sheet.hidden = true; sheet.innerHTML = ""; delete sheet.dataset.id; delete sheet.dataset.done;
+}
+function enterProof() {
+  document.body.classList.add("proofmode"); $("askH").setAttribute("role", "heading"); $("askH").setAttribute("aria-level", "2");
+}
+
 function notFound() {
   card?.stop(); card = null; current = null; es?.close();
-  $("details").classList.remove("on"); $("details").hidden = true;
+  $("details").classList.remove("on"); $("details").hidden = true; leaveProof();
   $("stage").innerHTML = `<div class="blank gone"><h2>Race not found</h2><p>There is no race at this address. It may have been removed, or the link may be mistyped.</p><div class="cta"><a class="btn btn-line" href="#gallery">See answered questions</a></div></div>`;
   say("");
 }
@@ -278,11 +360,15 @@ async function open(id, push = true) {
   if (push) history.pushState({}, "", "/p/" + p.id);
   $("q").value = p.question; $("n").textContent = p.question.length;
   document.querySelector(`input[value="${p.vendor}"]`) && (document.querySelector(`input[value="${p.vendor}"]`).checked = true, examples());
-  $("details").classList.remove("on"); $("details").hidden = true;
+  $("details").classList.remove("on"); $("details").hidden = true; leaveProof();
   markCurrent();
-  if (innerWidth < 980) $("stage").scrollIntoView({behavior: "smooth", block: "start"});
+  if (innerWidth < 980 && p.live) $("stage").scrollIntoView({behavior: "smooth", block: "start"});
   if (p.live) { say("This race is running now. You are watching it live."); watch(p.id, p.question, p.vendor); return; }
   say("");
+  enterProof();
+  p.laneCount = (p.events || []).find(e => e.type === "start")?.lanes;
+  if (p.verdict) renderSheet({verdict: p.verdict, t: p.seconds, evidence: p.evidence, code: p.code, out: p.output, lanes: p.lanes, tally: (p.events || []).find(e => e.type === "verdict")?.tally, reason: (p.events || []).find(e => e.type === "verdict")?.reason}, p);
+  window.scrollTo({top: 0});
   if (p.events?.length) ensureCard().replay(p, {vendorName: names[p.vendor], modeLabel: "Replay at true speed · " + new Date(p.created * 1000).toLocaleDateString("en-GB", {day: "numeric", month: "short"})});
   else showDetails({verdict: p.verdict, t: p.seconds, ghost_t: p.ghost_seconds, evidence: p.evidence, code: p.code, out: p.output, lanes: p.lanes}, []);
 }

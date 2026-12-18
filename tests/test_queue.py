@@ -142,7 +142,7 @@ def stored_race(con, rid, verdict="YES", hidden=0):
 async def test_queue_api_and_page_say_it_fills_overnight_until_a_real_race_exists(fresh):
     async with client() as c:
         d = (await c.get("/api/queue")).json()
-        assert d == {"items": [], "message": "Queue fills overnight"}
+        assert d == {"items": [], "flips": [], "message": "Queue fills overnight"}
         assert (await c.get("/queue")).status_code == 200
     with store.connect(fresh.DB_PATH) as con:       # collected and even given a question, but not raced: still hidden
         issuequeue.upsert(con, "fireworks", issue("a/one", 1))

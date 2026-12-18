@@ -55,9 +55,20 @@
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function empty(title, text) { out.replaceChildren(); const d = el("div", "empty"); d.append(el("h2", null, title), el("p", null, text)); out.append(d); }
   fetch("/api/queue").then(r => r.json()).then(d => {
-    const items = d.items || [];
-    if (!items.length) { empty("Queue fills overnight", "Issues are collected and raced overnight. Answered ones will be listed here with their proof links."); return; }
+    const items = d.items || [], flips = d.flips || [];
+    if (!items.length && !flips.length) { empty("Queue fills overnight", "Issues are collected and raced overnight. Answered ones will be listed here with their proof links."); return; }
     out.replaceChildren();
+    if (flips.length) {
+      const g = el("section", "group"); g.append(el("h2", null, "Changed overnight"), el("p", "what", "These were proven before. The latest check says not supported: a regression, or the API changed."));
+      const ul = el("ul", "items");
+      flips.forEach(f => {
+        const li = el("li"); li.append(el("span", "chip no", "Changed"));
+        li.append(el("div", "qq", f.question));
+        const go = el("a", "go", "Open proof →"); go.href = "/p/" + encodeURIComponent(f.race_id);
+        li.append(go); ul.append(li);
+      });
+      g.append(ul); out.append(g);
+    }
     groups.forEach(([verdict, title, what, cls, label]) => {
       const rows = items.filter(i => (i.verdict === verdict) || (verdict === "UNSURE" && i.verdict !== "YES" && i.verdict !== "NO"));
       if (!rows.length) return;

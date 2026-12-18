@@ -1,0 +1,16 @@
+[Unit]
+Description=PROOF nightly re-race of the chosen questions
+After=proof-relay.service proof-sandbox.service
+Wants=proof-relay.service proof-sandbox.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/proof
+EnvironmentFile=-/root/proof-private/proof.env
+# PROOF_NIGHTLY_CAP=<most races per night>; without it (or at 0) the run does nothing
+EnvironmentFile=-/etc/proof/rerace.env
+Environment=PROOF_DB=/var/lib/proof/proof.db
+Environment=PROOF_LOG_DIR=/var/log/proof
+ExecStart=/opt/proof/venv/bin/python /root/proof/scripts/rerace.py
+TimeoutStartSec=1800
+Nice=10

@@ -1,0 +1,10 @@
+[Unit]
+Description=Re-race the chosen PROOF questions every night
+
+[Timer]
+OnCalendar=*-*-* 04:10:00
+Persistent=false
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

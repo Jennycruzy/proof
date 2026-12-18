@@ -245,6 +245,7 @@ async def _run_race(rid, ask: Ask, origin, probe=False):
                      final.get("ghost_t"), final.get("evidence", ""), final.get("code", ""),
                      final.get("out", ""), json.dumps(final.get("lanes", [])), rec["created"], origin,
                      json.dumps(rec["events"])))
+        store.record_history(con, rid, ask.vendor, ask.question, final["verdict"], final.get("t"), rec["created"], origin)
     _wake(rec)
 
 
@@ -326,10 +327,13 @@ def gallery(vendor: str | None = None, limit: int = 50, which: str = Query("cura
         return store.public_list(con, which, vendor, min(max(limit, 1), GALLERY_MAX))
 
 
-def _full(r):
+def _full(r, history=True):
     d = dict(r)
     d["events"] = json.loads(d.get("events") or "[]")
     d["lanes"] = json.loads(d.get("lanes") or "[]")
+    if history:   # every check of this question so far, oldest first
+        with db() as con:
+            d["history"] = store.history_for(con, d.get("vendor"), d.get("question"))
     return d
 
 
@@ -380,7 +384,8 @@ def queue():
     """Issues that have a real, visible race. Nothing is listed until a race has answered one."""
     with db() as con:
         items = issuequeue.answered(con)
-    return {"items": items, "message": None if items else "Queue fills overnight"}
+        flips = store.recent_flips(con)
+    return {"items": items, "flips": flips, "message": None if items else "Queue fills overnight"}
 
 
 @app.get("/api/vendors")

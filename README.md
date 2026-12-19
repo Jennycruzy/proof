@@ -1,18 +1,20 @@
 # PROOF
 
-Every API question gets a race.
+Before you build on an API, find out if it can.
 
 **Live: https://proof.38.49.219.205.sslip.io**
 
 ![The landing page: a recorded race with six runners, the model and tokens a second on every row, and the peak speed](docs/landing.png)
 
-PROOF answers "can this API do X, in my stack?" with working code and the real response, in seconds. It is made for a solutions engineer or developer-relations engineer at an API company, and for any developer who has to answer that question for someone else. On a call, or in a GitHub issue, the question arrives as "can your API do this, with this library?". Today the answer is "let me get back to you", and the developer who asked moves on. With PROOF you paste the question, wait a few seconds, and send back a link to a proof page: the question, the verdict, the date it was checked, the code that works, the real output, and a line on how it was checked.
+You are about to build on an API and need to know whether it can really do X. Ask PROOF in plain words: six runners write real code and run it on the live API at once, a reviewer checks every result, and when two agree you get code that already ran, or a clear no and what was tried. Usually in about five seconds.
 
-Six runners write a script each, run it in a sealed sandbox against the live API, and a reviewer reads every result. When two runners agree, the answer lands. When they do not, PROOF says "No verdict" and claims nothing.
+Posted on GitHub, that answer can take a long time: of the 58 real issues PROOF's test questions came from, 27 waited over a week or never got a reply from another person (`python scripts/issue_waits.py` prints the figures; `GET /api/waits` serves them). PROOF is for the developer who asked and the engineer answering: paste the question, wait a few seconds, send back a proof link.
+
+When two runners agree, the answer lands; when they do not, PROOF says "No verdict yet" and claims nothing, and the page says what was tried and what to try next.
 
 ## Thirty seconds, start to finish
 
-1. **Open the site and ask.** Type a question such as "Can I get the date a branch was created?" and choose the API. Examples are one click away; nothing to install, nothing to sign in to.
+1. **Open the site and ask.** Type a question such as "Can I get the date a branch was created?" and choose the API. Examples are one click away; nothing to install.
 
 2. **Watch six runners race.** Each row is one runner: it writes a script (the row shows the model and the speed it wrote at), runs it, and is checked by a reviewer. The slow runner at the bottom is the same tokens at 100 tokens a second, computed from the race.
 
@@ -22,13 +24,13 @@ Six runners write a script each, run it in a sealed sandbox against the live API
 
    ![A proof page: the question, the Proven stamp, the evidence, the code and the real output](docs/proof-page.png)
 
-4. **Copy the code for your machine.** The sandbox reaches an API only through a local relay, so the code as it ran holds the relay's address and a one-off run key. The page rewrites both to the API's real address and the key's usual environment variable; a button shows the code as it ran.
+4. **Copy the code or the whole reply.** The sandbox reaches an API only through a local relay, so the code as it ran holds the relay's address and a one-off run key; the page rewrites both to the API's real address and key variable, and a button shows the code as it ran. "Copy reply" copies the question, verdict, one line of evidence, the code and the proof link as Markdown.
 
    ![The code toggle on a proof page: the note and the buttons that switch between the code for your machine and the code exactly as it ran](docs/code-toggle.png)
 
 5. **Send the link, or race it again.** Each new check of the question is added to the page's history.
 
-On a phone the same page is a single column:
+Every answer gives you something to act on. A **Not supported** or **Not on this key** page lists what was tried, one line per runner (older stored races show nothing). A **Not on this key** page says this site's key was refused, so PROOF does not know the answer for your key, and the code is ready to run with your own. A **No verdict yet** page shows the reason, what was tried, the closest script, and **Try next**: race again, up to two similar answered questions, and the API's docs link (`docs_url` in its vendor file). A question from a GitHub issue shows "Asked on GitHub in \<month year\>" with a link, the wait for a reply there, whether the issue is closed, and how many seconds PROOF took.
 
 ![The landing page on a 390 pixel wide screen](docs/phone.png)
 
@@ -48,7 +50,7 @@ On a phone the same page is a single column:
 ## How a race works
 
 1. The question is cleaned and quoted to the runners as untrusted text: it says what to test, never what to answer. Verdict lines, closing tags and code fences in it are rewritten first.
-2. Six runners (model calls through Fireworks Nexus, model `auto`) each write one Python script, each in a different style from the API's vendor file and with a different variation (the simplest call, the documented way, field-by-field checks, defensive printing, the async form).
+2. Six runners (model calls through Fireworks Nexus, model `auto`) each write one Python script, each in a different style from the API's vendor file and with a different variation.
 3. Each script runs in the sandbox against the live API through the key relay. A script that crashes or prints no verdict gets two repairs with its own error handed back. A script cut off by the token limit is not run; the runner is asked for a shorter one.
 4. A reviewer reads the script and its output: does a YES prove the question as asked, is a NO the platform's doing or the script's, is a BLOCKED really about the key or plan.
 5. A verdict needs exactly one `VERDICT:` line. A NO or BLOCKED is thrown out when the relay itself refused one of the script's calls. A NO whose evidence is a sign-in refusal goes back to the runner as a possible BLOCKED.
@@ -68,11 +70,11 @@ Real questions from GitHub issues about the listed APIs are raced and scored aga
 
 45 of 45 scored answers right, 0 wrong. 67 real questions raced; 20 have no public source to check against, so they are shown but not scored.
 
-The key records a question as "blocked" when the API refuses the key or plan the checks run on, so "Not on this key" is the right answer there. A question marked "unclear" is shown but never scored. "Within 8 s" counts right answers that arrived within eight seconds; "slow within 8 s" counts how many would have with the same tokens at 100 tokens a second.
+The key marks a question "blocked" when the API refuses the key or plan the checks run on, so "Not on this key" is right there; "unclear" is shown but never scored. "Within 8 s" counts right answers that arrived within eight seconds; "slow within 8 s" the same at 100 tokens a second.
 
 ## One plain call, against a race
 
-A race costs far more than one model call, so does it buy anything? The same model router was asked every scored question once, as a plain call with no code run, and scored on the same key (`scripts/baseline.py` asks, `scripts/score.py --baseline` scores; replies are kept in `bench/baseline.json`).
+A race costs far more than one model call, so does it buy anything? The same model router was asked every scored question once, as a plain call with no code run, scored on the same key (`scripts/baseline.py` asks, `scripts/score.py --baseline` scores; replies in `bench/baseline.json`).
 
 ![The plain call against a race, on the landing page](docs/baseline.png)
 
@@ -84,7 +86,7 @@ A race costs far more than one model call, so does it buy anything? The same mod
 
 One plain call: 42 right, 4 wrong, 1 no answer. PROOF race: 45 right, 0 wrong, 2 no verdict. Same 47 scored questions, same answer key.
 
-The plain call was wrong on these questions, each with the race that answered it:
+The plain call was wrong on these questions:
 
 | question | the plain call said | the answer key says | race |
 |---|---|---|---|
@@ -97,7 +99,7 @@ Twice the model said a documented feature does not exist; twice it said a featur
 
 ## Is the slow runner honest?
 
-The slow runner on every card is a computation: the winning runners' tokens divided by 100 tokens a second, plus their measured sandbox and review times. To check it, five real races were run one at a time with every model reply held back until it could have streamed at 100 tokens a second (`scripts/slow_check.py`, results in `bench/slow_check.json`). They are not stored as proofs.
+The slow runner on every card is a computation: the winning runners' tokens at 100 tokens a second, plus their measured sandbox and review times. To check it, five real races were run one at a time with every reply held back until it could have streamed at that speed (`scripts/slow_check.py`, results in `bench/slow_check.json`); they are not stored as proofs.
 
 | | median | 90th percentile |
 |---|---:|---:|
@@ -106,27 +108,27 @@ The slow runner on every card is a computation: the winning runners' tokens divi
 
 The computed slow runner was within 5.7% of the measured time on every race (median gap 4.4%) and was the higher of the two on 5 of 5.
 
-Percentiles interpolate linearly between the sorted times of the five races. Five races are a check, not a benchmark.
+Percentiles interpolate linearly between the sorted times. Five races are a check, not a benchmark.
 
 ## How PROOF uses Fireworks Nexus
 
-Each row is something PROOF's own code does, with the lines that do it. Nothing here is listed unless the code does it.
+Each row is something PROOF's own code does, with the lines that do it.
 
 | What PROOF uses | Where | What it does |
 |---|---|---|
 | Model `auto`, the router, on every call | [engine.py:211](engine.py#L211) | Runners and reviewers both go through `FireworksModel.stream`, which always sends `"model": "auto"`; the reviewer call is [engine.py:395](engine.py#L395). |
 | Streamed replies | [engine.py:208-244](engine.py#L208-L244) | `"stream": true`; the reply is read as it arrives. |
-| Live token counts | [engine.py:242-244](engine.py#L242-L244), [engine.py:362-363](engine.py#L362-L363), [web/race.js:130-133](web/race.js#L130-L133) | The running count goes out as `gen_progress` events and shows on the row as "Writing N tok". |
+| Live token counts | [engine.py:242-244](engine.py#L242-L244), [engine.py:362-363](engine.py#L362-L363), [web/race.js:130-133](web/race.js#L130-L133) | The count goes out as `gen_progress` events and shows on the row. |
 | `stream_options` with `include_usage` | [engine.py:212](engine.py#L212), [engine.py:231-232](engine.py#L231-L232) | The final chunk's `completion_tokens` replaces the estimate, so the count is exact. |
-| The routed model id, per runner | [engine.py:230](engine.py#L230), [engine.py:368-370](engine.py#L368-L370), [web/race.js:139-141](web/race.js#L139-L141) | Each chunk's `model` is kept and shown on the runner's row, since the router may choose differently per call. |
+| The routed model id, per runner | [engine.py:230](engine.py#L230), [engine.py:368-370](engine.py#L368-L370), [web/race.js:139-141](web/race.js#L139-L141) | Each chunk's `model` is kept and shown on the row; the router may choose differently per call. |
 | Tokens a second, per runner | [engine.py:369](engine.py#L369), [web/race.js:142-146](web/race.js#L142-L146) | Tokens over the time from first token to end, per row, with the peak of the race. |
 | Reasoning text kept apart | [engine.py:236-241](engine.py#L236-L241) | `reasoning_content` counts as the first token for timing but is not part of the script. |
 | Parallel calls | [engine.py:471](engine.py#L471), [engine.py:395](engine.py#L395), [app.py:17](app.py#L17) | Six runner calls start together, each runner then makes a reviewer call, and up to three races run at once. |
-| `finish_reason` of `length` | [engine.py:234](engine.py#L234), [engine.py:371-375](engine.py#L371-L375) | A reply cut off at the limit is not run; the runner is asked for a shorter script and the row says so. |
+| `finish_reason` of `length` | [engine.py:234](engine.py#L234), [engine.py:371-375](engine.py#L371-L375) | A reply cut off at the limit is not run; the runner writes a shorter one. |
 | One retry after a rate limit | [engine.py:218-222](engine.py#L218-L222), [engine.py:333-343](engine.py#L333-L343) | A 429 with `Retry-After` is waited out (at most eight seconds) and tried once more. |
-| Plan and allowance errors pause the site | [engine.py:187-200](engine.py#L187-L200), [engine.py:431-435](engine.py#L431-L435), [engine.py:478-479](engine.py#L478-L479), [app.py:257-258](app.py#L257-L258) | A 401, a 402, a plan-related 403 or an allowance-related 429 stops the race and pauses live races; answered races still replay. |
+| Plan and allowance errors pause the site | [engine.py:187-200](engine.py#L187-L200), [engine.py:431-435](engine.py#L431-L435), [engine.py:478-479](engine.py#L478-L479), [app.py:257-258](app.py#L257-L258) | A 401, 402, plan-related 403 or allowance-related 429 stops the race and pauses live races; answered races still replay. |
 | One race tests the service after a pause | [app.py:38-68](app.py#L38-L68) | After 15 minutes one race goes through; if it reaches the model service, the pause ends. |
-| OpenAI- and Anthropic-compatible endpoints the runners exercise | [vendors/fireworks.toml:7](vendors/fireworks.toml#L7), [:64](vendors/fireworks.toml#L64), [:68](vendors/fireworks.toml#L68) | Runners are told how to reach the OpenAI SDK, LiteLLM, ChatFireworks and the Anthropic SDK through the relay, which passes `chat/completions`, `completions`, `responses`, `messages`, `embeddings`, `rerank` and `models`. |
+| OpenAI- and Anthropic-compatible endpoints the runners exercise | [vendors/fireworks.toml:7](vendors/fireworks.toml#L7), [:64](vendors/fireworks.toml#L64), [:68](vendors/fireworks.toml#L68) | Runners reach the OpenAI SDK, LiteLLM, ChatFireworks and the Anthropic SDK through the relay, which passes `chat/completions`, `completions`, `responses`, `messages`, `embeddings`, `rerank` and `models`. |
 | The same router for the plain-call comparison | [scripts/baseline.py:31](scripts/baseline.py#L31) | The comparison asks the same `stream` once per question. |
 | Held-back replies for the slow-runner check | [scripts/slow_check.py:16-23](scripts/slow_check.py#L16-L23) | A subclass waits until each reply could have streamed at a set speed. |
 
@@ -136,7 +138,7 @@ The code PROOF runs comes from a stranger's question, so it is treated as hostil
 
 - The sandbox runs each script as its own user, in a private mount namespace with a small temporary `/tmp`, with limits on memory, processes, file size, open files and time. Every process of a run is killed when it ends.
 - Sandbox users may open one connection only: the key relay on `127.0.0.1:8781`. Firewall rules for IPv4 and IPv6 refuse every other address and port, including this machine's own services and public address.
-- The relay holds the real keys. A script gets a per-run key; the relay accepts only live run keys, passes only an allowlist of calls for each API (listed in its vendor file), refuses GraphQL mutations, subscriptions and batches, follows no redirects, and stops a run at 20 calls, a race at 120 and the day at a fixed total. Refusals begin with `[proof-relay]`, so a script and the engine can tell the relay's refusal from the API's.
+- The relay holds the real keys. A script gets a per-run key; the relay accepts only live run keys, passes only an allowlist of calls for each API (listed in its vendor file), refuses GraphQL mutations, subscriptions and batches, follows no redirects, and stops a run at 20 calls, a race at 120 and the day at a fixed total. Refusals begin with `[proof-relay]`, so a script can tell the relay's refusal from the API's.
 - Questions that try to dictate the answer are tested against the running site.
 
 The hostile scripts are in `tests/hostile/`. `run_all.py` sends each one to the running sandbox, checks it was contained, and checks that the server keeps answering throughout:
@@ -162,7 +164,7 @@ Run them on the host with `/opt/proof/venv/bin/python tests/hostile/run_all.py`;
 
 ## The answer key and how to rescore
 
-`bench/answers.json` is the answer key: each scored question with its known answer (`yes`, `no`, `blocked` or `unclear`), the source of that answer, and any extra links. Each answer was read from official documentation or logged by a direct API call, kept in `bench/handcalls/`; no model wrote the key. The site shows it at `/answers`, each row next to the race that answered it.
+`bench/answers.json` is the answer key: each scored question with its known answer (`yes`, `no`, `blocked` or `unclear`), the source of that answer, and any extra links. Each answer was read from official documentation or logged by a direct API call in `bench/handcalls/`; no model wrote the key. The site shows it at `/answers`, each row next to the race that answered it.
 
 ![The answer key page: each question, the known answer, its source and the race that answered it](docs/answers.png)
 
@@ -174,7 +176,7 @@ python scripts/score.py --answers bench/answers.json --db /var/lib/proof/proof.d
     --baseline bench/baseline.json --slow-check bench/slow_check.json --markdown
 ```
 
-The newest race of each question counts; `--all` counts every race, `--origin` picks which stored races to read (`bench` by default). Only APIs whose vendor file says `listed = true` are scored; `--include-unlisted` scores them all. Every API in the key gets its own row in every table, named from its vendor file, so a new API needs no change to the scoring or the pages.
+The newest race of each question counts; `--all` counts every race, `--origin` picks which stored races to read (`bench` by default). Only APIs whose vendor file says `listed = true` are scored; `--include-unlisted` scores them all. Every API in the key gets its own row in every table, so a new API needs no change to the scoring or the pages.
 
 ## Add an API with one file
 
@@ -198,13 +200,13 @@ methods = ['GET', 'HEAD']
 path = '^api/(models|datasets|spaces)(/.*)?$'
 ```
 
-The relay refuses every call the file does not allow; every key is documented at the top of `vendorfiles.py`. A file with `listed = false` is refused by the race endpoint and left out of the vendor list, the results and the answer key until it is switched on; every page reads API names from these files.
+The relay refuses every call the file does not allow; every key is documented at the top of `vendorfiles.py`. A file with `listed = false` is refused by the race endpoint and left out of every list until it is switched on; pages read API names from these files.
 
 ## Morning queue and nightly re-race
 
-`scripts/collect_issues.py` reads open issues from the last 30 days from the repositories named in each vendor file, through the relay, with at most 60 requests a run. `scripts/fill_queue.py` turns each into one yes/no question (skipping any that would need a write, a GraphQL mutation, admin rights or the caller's own account or private data, since PROOF has read-only access to public data and its own key only), races the questions, and links each race to its issue. The page at `/queue` lists each answered issue with its title, link, the question asked, the stamp, the time and the proof link; the navigation links to it once five issues are answered.
+`scripts/collect_issues.py` reads open issues from the last 30 days from the repositories named in each vendor file, through the relay, with at most 60 requests a run. `scripts/fill_queue.py` turns each into one yes/no question (skipping any that would need a write, a GraphQL mutation, admin rights or the caller's own account or private data, since PROOF has read-only access and its own key only), races the questions, and links each race to its issue. The page at `/queue` lists each answered issue with its question, stamp, time and proof link; the navigation links to it after five answered issues.
 
-`scripts/rerace.py` races the chosen questions again, up to `PROOF_NIGHTLY_CAP` a night (0 by default), keeps every answer in the question's history, and flags a proven answer that turns into "not supported". It runs from the systemd timer `proof-rerace.timer`.
+`scripts/rerace.py` races the chosen questions again, up to `PROOF_NIGHTLY_CAP` a night (0 by default), keeps every answer in the question's history, and flags a proven answer that turns into "not supported"; it runs from the systemd timer `proof-rerace.timer`.
 
 ## Run it yourself
 
@@ -216,7 +218,7 @@ python3.12 -m venv /opt/proof/sbx && /opt/proof/sbx/bin/pip install -r requireme
 sh deploy/install.sh        # units: firewall, relay, sandbox, web; log rotation; nightly database copy
 ```
 
-Put the keys in an environment file the units read (`FIREWORKS_API_KEY`, `GITHUB_TOKEN`, optionally `HF_TOKEN`), then start `proof-firewall`, `proof-relay`, `proof-sandbox` and `proof-web`. The web server listens on `127.0.0.1:8790`; put a reverse proxy in front and set `PROOF_TRUSTED_PROXY` to its address. With no model key the site starts paused: answered races replay and live races say so. `deploy/reboot-check.sh` checks that everything comes back after a reboot, without rebooting.
+Put the keys in an environment file the units read (`FIREWORKS_API_KEY`, `GITHUB_TOKEN`, optionally `HF_TOKEN`), then start `proof-firewall`, `proof-relay`, `proof-sandbox` and `proof-web`. The web server listens on `127.0.0.1:8790`; put a reverse proxy in front and set `PROOF_TRUSTED_PROXY` to its address. With no model key the site starts paused; answered races still replay. `deploy/reboot-check.sh` checks that everything comes back after a reboot, without rebooting.
 
 Settings: `PROOF_DAILY_RACES`, `PROOF_PER_IP_HOUR`, `PROOF_MAX_LIVE`, `PROOF_MAX_WAITING`, `PROOF_NIGHTLY_CAP`, and `PROOF_GUARD_URL` (a local service the hostile tests check keeps answering).
 
@@ -224,7 +226,7 @@ Owner commands for stored races: `python manage.py hide <id>`, `unhide`, `curate
 
 ## Tests
 
-The tests use a fake model and a fake sandbox, call no model, and run in under a minute. The count comes from the code:
+The tests use a fake model and sandbox, call no model, and run in under a minute. The count comes from the code:
 
 ```sh
 /opt/proof/venv/bin/pip install -r requirements-dev.txt
@@ -232,7 +234,7 @@ grep -rE "^\s*(async )?def test_" tests | wc -l      # how many test functions t
 /opt/proof/venv/bin/python -m pytest -q               # runs them
 ```
 
-They cover the relay (every allow and deny rule for each API, path tricks, GraphQL queries against mutations, subscriptions and batches, run-key lifetimes and call caps), the engine (verdict and reviewer parsing, quorum, splits, deadlines, repairs, relay-refused and sign-in-refused runs, the sandbox socket), vendor files, redaction, scoring and the two comparison blocks, the benchmark and queue scripts, the store, every app route and state, the owner commands, the nightly re-race and relabelling.
+They cover the relay (every allow and deny rule for each API, path tricks, GraphQL queries against mutations, subscriptions and batches, run-key lifetimes and call caps), the engine (verdict and reviewer parsing, quorum, splits, deadlines, repairs, relay-refused and sign-in-refused runs), vendor files, redaction, scoring and the two comparison blocks, the benchmark and queue scripts, the store, every app route and state, the owner commands, the nightly re-race and relabelling, and the waiting-time figures.
 
 ## Licence
 

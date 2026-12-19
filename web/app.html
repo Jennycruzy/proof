@@ -371,7 +371,7 @@ function renderSheet(v, p) {
     <div class="tools">${p.id ? `<button class="btn btn-ink btn-small" type="button" id="share">Copy link</button>` : ""}<button class="btn btn-quiet btn-small" type="button" id="copyReply">Copy reply</button>${unsure ? "" : `<button class="btn btn-quiet btn-small" type="button" id="again">Race it again</button>`}</div>`;
   sheet.hidden = false;
   $("copy").onclick = () => navigator.clipboard.writeText(code || "").then(() => toast("Code copied"));
-  $("copyReply").onclick = () => navigator.clipboard.writeText(replyMarkdown(p, v, code)).then(() => toast("Reply copied as Markdown"));
+  $("copyReply").onclick = () => navigator.clipboard.writeText(replyMarkdown(p, v, mine)).then(() => toast("Reply copied as Markdown"));
   if ($("exact")) $("exact").onclick = () => {
     const on = $("exact").getAttribute("aria-pressed") !== "true";
     code = on ? ran : mine; $("code").textContent = code;
@@ -425,7 +425,8 @@ async function start(ev) {
   $("go").disabled = true; say("Lining up the runners…");
   $("details").classList.remove("on"); $("details").hidden = true; leaveProof();
   try {
-    const r = await fetch("/api/race", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question: q, vendor: vendor()})});
+    const r = await fetch("/api/race", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question: q, vendor: vendor()})})
+      .catch(() => { throw new Error("PROOF could not be reached. Check your connection and try again."); });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
       if (r.status === 503) RaceCard.checkPaused();

@@ -1,4 +1,8 @@
+from pathlib import Path
+
 import engine
+
+APP_PAGE = (Path(__file__).resolve().parent.parent / "web" / "app.html").read_text()
 
 WORDS = engine.VENDORS["fireworks"]["vague_refusal"]
 ROUTER = '{"error":{"type":"invalid_request_error","code":"invalid_request","message":"Invalid request. Check the request parameters."}}'
@@ -33,3 +37,11 @@ def test_what_was_tried_is_cut_between_words():
     s = engine._short_result("a nonexistent label still returned pull requests " * 5)
     assert len(s) <= 140 and s.endswith("…") and s[:-1].split()[-1] in "a nonexistent label still returned pull requests".split()
     assert engine._short_result("works") == "works"
+
+
+def test_a_copied_reply_always_holds_the_readers_own_version_of_the_code():
+    assert "replyMarkdown(p, v, mine)" in APP_PAGE
+
+
+def test_a_dropped_connection_is_said_in_plain_words():
+    assert "PROOF could not be reached. Check your connection and try again." in APP_PAGE

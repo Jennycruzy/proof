@@ -18,7 +18,8 @@ h1 .hl{background:var(--yellow);color:var(--ink);padding:0 .08em;box-decoration-
 .lede{max-width:30em;color:var(--on-field);font-size:clamp(17px,1.35vw,19px);margin:0 0 30px}
 .cta{display:flex;gap:12px;flex-wrap:wrap}
 .hero-note{font:13px/1.55 var(--mono);color:var(--on-field-2);margin:22px 0 0;max-width:36em}
-.waits{font:13px/1.55 var(--mono);color:var(--on-field-2);margin:16px 0 0;max-width:38em}
+.waits{font:500 17px/1.5 var(--display);color:var(--on-field);margin:26px 0 0;padding:2px 0 2px 16px;border-left:4px solid var(--yellow);max-width:31em}
+.waits b{font-weight:700}
 .waits a{color:var(--on-field)}
 .waits[hidden]{display:none}
 .cardwrap{transform:rotate(-1.1deg);transform-origin:50% 60%}
@@ -405,7 +406,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     const med = st && st.measured && st.total ? st.total.median_seconds : null;
     if (!w || w.questions == null || med == null) return;
     const el = document.getElementById("waitsLine");
-    el.innerHTML = `${num(w.questions)} real questions developers posted on GitHub: ${num(w.over_week)} waited over a week or never got a reply. PROOF's typical answer: ${Number(med).toFixed(1)} seconds. <a href="#how-counted">How we counted</a>`;
+    el.innerHTML = `${num(w.questions)} real questions developers posted on GitHub: <b>${num(w.over_week)} waited over a week or never got a reply.</b> PROOF's typical answer: <b>${Number(med).toFixed(1)} seconds.</b> <a href="#how-counted">How we counted</a>`;
     el.hidden = false;
   });
 }

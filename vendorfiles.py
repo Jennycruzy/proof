@@ -9,6 +9,7 @@ A vendor file has these keys:
     facts     what a runner needs to know to call the API through the relay ({relay} is the relay address)
     styles    ways a runner may write its script (one is picked per runner)
     examples  questions shown to visitors
+    docs_url  optional link to the API's documentation, shown on a "No verdict" page under "Try next"
     issue_repos      GitHub repositories whose open issues the morning queue reads when they mention an issue_terms word
     issue_terms      words an issue must mention to be queued (defaults to the name)
     issue_own_repos  the vendor's own repositories: every open issue counts (name/* means every repository of an owner)
@@ -59,7 +60,11 @@ def parse(text, fallback_id="", relay=RELAY):
     for r in repos + own:
         if not REPO.match(r):
             raise VendorFileError(f"{where}: bad repository name {r!r}")
+    docs = d.get("docs_url")
+    if docs is not None and (not isinstance(docs, str) or not docs.startswith("https://")):
+        raise VendorFileError(f"{where}: \"docs_url\" must be an https:// address")
     v = {"id": vid, "name": _need(d, "name", str, where), "listed": bool(d.get("listed", False)),
+         "docs_url": docs,
          "facts": _need(d, "facts", str, where).replace("{relay}", relay).strip(),
          "styles": [str(s) for s in _need(d, "styles", list, where)],
          "examples": [str(s) for s in d.get("examples", [])],

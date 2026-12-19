@@ -360,13 +360,47 @@ def _yours(ev, vendor):
     return ev
 
 
+def _norm_q(q):
+    return re.sub(r"\s+", " ", q or "").strip().casefold()
+
+
+def _origin_issue(con, r):
+    """The GitHub issue a question came from, when we know it: a queue item, or a bench question listed in
+    bench/issue_waits.json. known_wait says whether first_h is real (null there means no reply yet)."""
+    r = dict(r)
+    if r.get("origin") == "queue":
+        q = con.execute("select repo, number, url, created from queue_items where race_id=?",
+                        (r.get("id"),)).fetchone()
+        if q and q["url"]:
+            return {"url": q["url"], "created": q["created"], "state": None, "first_h": None,
+                    "known_wait": False, "ref": f"{q['repo']}#{q['number']}"}
+        return None
+    answers, waits = _json_file(ANSWERS_FILE), _json_file(WAITS_FILE)
+    if not answers or not waits:
+        return None
+    mine = _norm_q(r.get("question"))
+    mod = _issue_waits()
+    for a in answers.get("answers", []):
+        if _norm_q(a.get("question")) != mine:
+            continue
+        ref = mod.ref_of(a.get("question_origin"))
+        if not ref:
+            continue
+        for w in waits.get("issues", []):
+            if w.get("ref") == ref and not w.get("pr"):
+                return {"url": a["question_origin"], "created": w.get("created"), "state": w.get("state"),
+                        "first_h": w.get("first_h"), "known_wait": True, "ref": ref}
+    return None
+
+
 def _full(r, history=True):
     d = dict(r)
     d["events"] = [_yours(e, d.get("vendor")) for e in json.loads(d.get("events") or "[]")]
     d["code_public"] = vendorfiles.your_version(d.get("code") or "", engine.VENDORS, d.get("vendor"))
     d["lanes"] = json.loads(d.get("lanes") or "[]")
-    if history:   # every check of this question so far, oldest first
-        with db() as con:
+    with db() as con:
+        d["issue"] = _origin_issue(con, r)
+        if history:   # every check of this question so far, oldest first
             d["history"] = store.history_for(con, d.get("vendor"), d.get("question"))
     return d
 
@@ -462,7 +496,8 @@ def answers():
 
 @app.get("/api/vendors")
 def vendors():
-    return [{"id": k, "name": v["name"], "examples": v["examples"]} for k, v in engine.VENDORS.items() if v["listed"]]
+    return [{"id": k, "name": v["name"], "examples": v["examples"], "docs_url": v.get("docs_url")}
+            for k, v in engine.VENDORS.items() if v["listed"]]
 
 
 @app.get("/api/waits")

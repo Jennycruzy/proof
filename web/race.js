@@ -31,7 +31,7 @@
   const VERDICTS = {
     YES: { cls: "yes", label: "Proven", note: "" },
     NO: { cls: "no", label: "Not supported", note: "" },
-    BLOCKED: { cls: "blocked", label: "Not on this key", note: "The API refused this key or plan. The feature may exist on other plans." },
+    BLOCKED: { cls: "blocked", label: "Not on this key", note: "This site's key was refused, so PROOF does not know the answer for your key. The code is ready to run with your own." },
   };
   const verdictOf = v => VERDICTS[v] || { cls: "unsure", label: "No verdict", note: "" };
   const VOTE_WORD = { YES: "yes", NO: "no", BLOCKED: "not on key" };
@@ -204,10 +204,10 @@
       if (!reduce) { void card.offsetWidth; card.classList.add("thud"); }
       if (e.verdict === "UNSURE") {
         const why = e.reason || "Every attempt failed or was sent back by the reviewer, so PROOF claims nothing.";
-        const close = e.evidence ? `<br>Closest attempt${e.lean ? " (leaning " + esc(e.lean.toLowerCase()) + ")" : ""}: ${esc(e.evidence)}` : "";
-        ev.innerHTML = `<b>No two runners agreed</b>${esc(why)}${close}`;
+        const close = e.evidence ? `<br>Closest attempt${e.lean ? " (leaning " + esc(e.lean.toLowerCase()) + ")" : ""}: ${esc(once(e.evidence))}` : "";
+        ev.innerHTML = `<b>No verdict yet</b>${esc(why)}${close}` + triedHtml(e.tried);
       } else {
-        ev.innerHTML = `<b>${e.verdict === "YES" ? "What came back" : "What the server said"}</b>${esc(e.evidence)}`;
+        ev.innerHTML = `<b>${e.verdict === "YES" ? "What came back" : "What the server said"}</b>${esc(once(e.evidence))}` + (e.verdict === "YES" ? "" : triedHtml(e.tried));
       }
       ev.classList.add("on");
       if (!ghostT) { setState(ghost, "—", { dim: 1 }); endAnimation(); }
@@ -306,7 +306,21 @@
     if (!bar) return;
     fetch("/api/health").then(x => x.json()).then(j => { bar.hidden = !j.paused; }).catch(() => {});
   };
+  // evidence that repeats the same phrase is shown once
+  function once(text) {
+    const parts = String(text || "").split(/(?<=[.!?])\s+|\n+/).map(s => s.trim()).filter(Boolean);
+    const seen = new Set(), out = [];
+    for (const p of parts) { const k = p.toLowerCase(); if (!seen.has(k)) { seen.add(k); out.push(p); } }
+    return out.join(" ");
+  }
+  // "What was tried": one line per runner, when the race reports it (older races have none, so nothing shows)
+  function triedHtml(tried) {
+    if (!Array.isArray(tried) || !tried.length) return "";
+    return `<div class="triedbox"><b>What was tried</b><ul class="tried">` + tried.map(x =>
+      `<li><b>Runner ${Number(x.lane) + 1}</b> ${esc(x.calls)} call${Number(x.calls) === 1 ? "" : "s"} · ${esc(x.result)}</li>`).join("") + `</ul></div>`;
+  }
   window.RaceCard.model = model;
   window.RaceCard.verdict = verdictOf;
   window.RaceCard.esc = esc;
+  window.RaceCard.once = once;
 })();

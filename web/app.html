@@ -89,6 +89,14 @@ pre{margin:0;background:var(--ink);color:#EDE8DA;border-radius:var(--r-m);paddin
 .blockbtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .sheet pre{margin:0 0 24px}
 .how{font:13px/1.6 var(--mono);color:var(--muted);margin:0 0 22px;padding:12px 14px;background:var(--paper-2);border-radius:var(--r-s)}
+.fromgh{font:13px/1.6 var(--mono);color:var(--muted);margin:-10px 0 20px}
+.fromgh a{color:var(--ink);text-underline-offset:3px}
+.triedbox{margin:0 0 22px}
+.trynext{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.trylist{list-style:none;margin:0 0 20px;padding:0;display:grid;gap:2px}
+.trylist a{display:block;padding:10px 12px;margin:0 -12px;border-radius:8px;font:600 14.5px/1.45 var(--display);color:var(--ink);text-decoration:none}
+.trylist a:hover{background:var(--paper-2)}
+.trylist a small{display:block;font:12px/1.5 var(--mono);color:var(--muted);font-weight:400}
 .hist{list-style:none;margin:0 0 20px;padding:2px 2px 8px;display:flex;gap:0;overflow-x:auto}
 .hist li{flex:none;position:relative;min-width:128px;padding:20px 12px 0 0;font:12px/1.35 var(--mono);color:var(--muted)}
 .hist li::before{content:"";position:absolute;left:0;top:6px;width:11px;height:11px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px var(--paper)}
@@ -238,7 +246,63 @@ const VERDICT = {YES: ["yes", "Proven"], NO: ["no", "Not supported"], BLOCKED: [
 const MACHINE = "Code for your machine (real API address, your key variable)";
 const AS_RAN = "Code exactly as it ran (the sandbox's relay address and run key)";
 const KEYNOTE = RaceCard.verdict("BLOCKED").note;
+const once = RaceCard.once;
 const dateOf = sec => new Date(sec * 1000).toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric", timeZone: "UTC"});
+const monthYear = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("en-GB", {month: "long", year: "numeric", timeZone: "UTC"}); };
+
+// where the question was asked on GitHub, how long it waited there, and how fast PROOF answered it
+function issueHtml(issue, secs) {
+  if (!issue || !issue.url) return "";
+  const when = monthYear(issue.created);
+  const line = `<a href="${esc(issue.url)}" target="_blank" rel="noopener noreferrer">Asked on GitHub${when ? " in " + esc(when) : ""}</a>`;
+  const bits = [];
+  if (issue.known_wait) {
+    const h = issue.first_h;
+    if (h == null) bits.push("no reply from anyone else yet");
+    else if (h < 24) { const n = Math.max(1, Math.floor(h)); bits.push(`first reply after ${n} hour${n === 1 ? "" : "s"}`); }
+    else { const n = Math.round(h / 24); bits.push(`first reply after ${n} day${n === 1 ? "" : "s"}`); }
+  }
+  if (issue.state === "closed") bits.push("the issue is closed");
+  if (secs != null) bits.push(`answered here in ${Number(secs).toFixed(1)} s`);
+  return `<p class="fromgh">${line}${bits.length ? " · " + esc(bits.join(" · ")) : ""}</p>`;
+}
+
+// "What was tried": one line per runner, only when the race reported it (older races show nothing)
+function triedBlock(v) {
+  const list = Array.isArray(v.tried) ? v.tried : [];
+  if (!list.length || v.verdict === "YES") return "";
+  return `<h3>What was tried</h3><ul class="tried">` + list.map(x =>
+    `<li><b>Runner ${Number(x.lane) + 1}</b> · ${esc(x.calls)} call${Number(x.calls) === 1 ? "" : "s"} · ${esc(x.result)}</li>`).join("") + `</ul>`;
+}
+
+// up to two answered questions that share words with this one, from the lists already loaded
+const STOP = new Set(["can", "the", "with", "for", "and", "get", "does", "how", "use", "using", "from", "that", "this",
+  "are", "into", "have", "what", "you", "your", "api", "its", "not", "but", "all", "any", "one", "when", "where",
+  "which", "about", "there", "will", "would", "there"]);
+function wordsOf(text) {
+  return new Set(String(text || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/)
+    .filter(w => w.length > 2 && !STOP.has(w)));
+}
+function similarAnswers(q, excludeId, n = 2) {
+  const mine = wordsOf(q);
+  if (!mine.size) return [];
+  return [...curated, ...visitors]
+    .filter(p => p.id && p.id !== excludeId && p.question && p.verdict !== "UNSURE")
+    .map(p => ({p, score: [...wordsOf(p.question)].filter(w => mine.has(w)).length}))
+    .filter(x => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, n).map(x => x.p);
+}
+
+// the answer as Markdown a developer can paste into an issue or a chat
+function replyMarkdown(p, v, code) {
+  const [, label] = VERDICT[v.verdict] || ["unsure", "No verdict"];
+  const ev = once(v.verdict === "UNSURE" ? (v.reason || v.evidence || "") : (v.evidence || "")).replace(/\s+/g, " ").trim();
+  const short = ev.length > 200 ? ev.slice(0, 197).trim() + "..." : ev;
+  const lines = [`**${p.question || ""}**`, "", `**${label}**${short ? " — " + short : ""}`, "", "```python", code || "", "```"];
+  if (p.id) lines.push("", `Proof: ${location.origin}/p/${p.id}`);
+  return lines.join("\n") + "\n";
+}
 
 function historyHtml(list) {
   return list.map(h => {
@@ -258,7 +322,7 @@ function renderSheet(v, p) {
   const sheet = $("proof");
   if (sheet.dataset.id === p.id && sheet.dataset.done) return;
   const [cls, label] = VERDICT[v.verdict] || ["unsure", "No verdict"];
-  const unsure = cls === "unsure", t = v.tally;
+  const unsure = cls === "unsure", blocked = v.verdict === "BLOCKED", t = v.tally;
   const created = p.created || Date.now() / 1000;
   const agreed = (v.lanes || []).length || (t ? Math.max(t.yes, t.no, t.blocked || 0) : 0);
   const lanes = p.laneCount || 6;
@@ -267,26 +331,47 @@ function renderSheet(v, p) {
     : `${lanes} runners, ${agreed || 2} agreed, a reviewer read the code; slow runner computed (${SLOW}).`;
   const ran = v.code || p.code, mine = v.code_public || p.code_public || ran, out = v.out || p.output;
   let code = mine;
-  const why = unsure ? (v.reason || "No two runners reached the same answer and passed review in time.") : (v.evidence || "");
-  const close = unsure && v.evidence ? `<br>Closest attempt: ${esc(v.evidence)}` : "";
+  const why = once(unsure ? (v.reason || "No two runners reached the same answer and passed review in time.") : (v.evidence || ""));
+  const close = unsure && v.evidence ? `<br>Closest attempt: ${esc(once(v.evidence))}` : "";
   const h = p.history?.length ? p.history : [{verdict: v.verdict, seconds: v.t, checked: created}];
+  const vendorName = names[p.vendor] || p.vendor || "";
+  const docs = vendors.find(x => x.id === p.vendor)?.docs_url || "";
+  const head = v.verdict === "YES" ? "Proven: it works."
+    : v.verdict === "NO" ? "Not supported, and here is the server's answer."
+    : blocked ? "Not on this key: this site's key was refused, and here is the server's answer."
+    : "No verdict yet. PROOF claims nothing.";
+  const similar = unsure ? similarAnswers(p.question, p.id) : [];
+  const tryNext = unsure ? `
+    <h3>Try next</h3>
+    <div class="trynext">
+      <button class="btn btn-ink btn-small" type="button" id="again">Race it again</button>
+      ${docs ? `<a class="btn btn-quiet btn-small" href="${esc(docs)}" target="_blank" rel="noopener noreferrer">Read the ${esc(vendorName)} docs</a>` : ""}
+    </div>
+    ${similar.length ? `<ul class="trylist" aria-label="Similar answered questions">` + similar.map(x => {
+      const rv = VERDICT[x.verdict] || ["unsure", "No verdict"];
+      return `<li><a href="/p/${esc(x.id)}" data-id="${esc(x.id)}">${esc(x.question)}<small>${rv[1]}${x.seconds != null ? " · " + Number(x.seconds).toFixed(1) + " s" : ""}</small></a></li>`;
+    }).join("") + `</ul>` : ""}` : "";
   sheet.dataset.id = p.id || ""; sheet.dataset.done = "1";
   sheet.innerHTML = `
-    <p class="kick"><span>Proof</span><span>${esc(names[p.vendor] || p.vendor || "")}</span><span>Checked ${dateOf(created)}</span></p>
+    <p class="kick"><span>Proof</span><span>${esc(vendorName)}</span><span>Checked ${dateOf(created)}</span></p>
     <h1 class="q" id="sheetQ">${esc(p.question || "")}</h1>
-    <div class="verdict"><div class="stampcol"><div class="stamp ${cls === "yes" ? "" : cls}" aria-hidden="true">${label}<small>${v.t != null ? Number(v.t).toFixed(2) + " s" : ""}${unsure ? "" : " · " + (agreed || 2) + " agreed"}</small></div>${v.verdict === "BLOCKED" ? `<p class="stampnote">${KEYNOTE}</p>` : ""}</div>
-      <p class="ev"><b>${v.verdict === "YES" ? "Proven: it works." : v.verdict === "NO" ? "Not supported, and here is the server's answer." : v.verdict === "BLOCKED" ? "Not on this key, and here is the server's answer." : "No verdict. PROOF claims nothing."}</b>${esc(why)}${close}</p></div>
-    <div class="blockhead"><h3>${v.verdict === "NO" || v.verdict === "BLOCKED" ? "The code that got this answer" : unsure ? "Closest attempt" : "Working code"}</h3><span class="blockbtns">${ran && mine !== ran ? `<button class="btn btn-quiet btn-small" type="button" id="exact" aria-pressed="false">Show the code exactly as it ran</button>` : ""}<button class="btn btn-ink btn-small" type="button" id="copy">Copy code</button></span></div>
+    ${issueHtml(p.issue, v.t != null ? v.t : p.seconds)}
+    <div class="verdict"><div class="stampcol"><div class="stamp ${cls === "yes" ? "" : cls}" aria-hidden="true">${label}<small>${v.t != null ? Number(v.t).toFixed(2) + " s" : ""}${unsure ? "" : " · " + (agreed || 2) + " agreed"}</small></div>${blocked ? `<p class="stampnote">${KEYNOTE}</p>` : ""}</div>
+      <p class="ev"><b>${head}</b>${esc(why)}${close}</p></div>
+    ${triedBlock(v)}
+    <div class="blockhead"><h3>${v.verdict === "NO" || blocked ? "The code that got this answer" : unsure ? "Closest script" : "Working code"}</h3><span class="blockbtns">${ran && mine !== ran ? `<button class="btn btn-quiet btn-small" type="button" id="exact" aria-pressed="false">Show the code exactly as it ran</button>` : ""}<button class="btn btn-ink btn-small" type="button" id="copy">Copy code</button></span></div>
     <p class="codenote" id="codenote">${ran && mine !== ran ? MACHINE : AS_RAN}</p>
     <pre><code id="code">${esc(mine || "No runner's code passed review.")}</code></pre>
     <h3>${unsure ? "Output" : "Real output"}</h3>
     <pre><code id="out">${esc(out || "—")}</code></pre>
+    ${tryNext}
     <p class="how"><b>How this was checked:</b> ${how}</p>
     <h3>Checked on</h3>
     <ol class="hist" id="hist" aria-label="Every check of this question">${historyHtml(h.slice(-12))}</ol>
-    <div class="tools">${p.id ? `<button class="btn btn-ink btn-small" type="button" id="share">Copy link</button>` : ""}<button class="btn btn-quiet btn-small" type="button" id="again">Race it again</button></div>`;
+    <div class="tools">${p.id ? `<button class="btn btn-ink btn-small" type="button" id="share">Copy link</button>` : ""}<button class="btn btn-quiet btn-small" type="button" id="copyReply">Copy reply</button>${unsure ? "" : `<button class="btn btn-quiet btn-small" type="button" id="again">Race it again</button>`}</div>`;
   sheet.hidden = false;
   $("copy").onclick = () => navigator.clipboard.writeText(code || "").then(() => toast("Code copied"));
+  $("copyReply").onclick = () => navigator.clipboard.writeText(replyMarkdown(p, v, code)).then(() => toast("Reply copied as Markdown"));
   if ($("exact")) $("exact").onclick = () => {
     const on = $("exact").getAttribute("aria-pressed") !== "true";
     code = on ? ran : mine; $("code").textContent = code;
@@ -296,6 +381,7 @@ function renderSheet(v, p) {
   };
   $("share") && ($("share").onclick = () => navigator.clipboard.writeText(location.origin + "/p/" + p.id).then(() => toast("Link copied")));
   $("again").onclick = () => { $("q").value = p.question || $("q").value; document.querySelector(`input[value="${p.vendor || vendor()}"]`)?.click(); start(); };
+  sheet.querySelectorAll(".trylist a").forEach(a => a.onclick = e => { e.preventDefault(); open(a.dataset.id); });
   $("hist").scrollLeft = $("hist").scrollWidth;
 }
 
@@ -387,10 +473,10 @@ async function open(id, push = true) {
   say("");
   enterProof();
   p.laneCount = (p.events || []).find(e => e.type === "start")?.lanes;
-  if (p.verdict) renderSheet({verdict: p.verdict, t: p.seconds, evidence: p.evidence, code: p.code, code_public: p.code_public, out: p.output, lanes: p.lanes, tally: (p.events || []).find(e => e.type === "verdict")?.tally, reason: (p.events || []).find(e => e.type === "verdict")?.reason}, p);
+  if (p.verdict) renderSheet({verdict: p.verdict, t: p.seconds, evidence: p.evidence, code: p.code, code_public: p.code_public, out: p.output, lanes: p.lanes, tally: (p.events || []).find(e => e.type === "verdict")?.tally, reason: (p.events || []).find(e => e.type === "verdict")?.reason, tried: (p.events || []).find(e => e.type === "verdict")?.tried}, p);
   window.scrollTo({top: 0});
   if (p.events?.length) ensureCard().replay(p, {vendorName: names[p.vendor], modeLabel: "Replay at true speed · " + new Date(p.created * 1000).toLocaleDateString("en-GB", {day: "numeric", month: "short"})});
-  else showDetails({verdict: p.verdict, t: p.seconds, ghost_t: p.ghost_seconds, evidence: p.evidence, code: p.code, code_public: p.code_public, out: p.output, lanes: p.lanes}, []);
+  else showDetails({verdict: p.verdict, t: p.seconds, ghost_t: p.ghost_seconds, evidence: p.evidence, code: p.code, code_public: p.code_public, out: p.output, lanes: p.lanes, tried: (p.events || []).find(e => e.type === "verdict")?.tried}, []);
 }
 
 function markCurrent() { document.querySelectorAll(".answered a").forEach(a => a.toggleAttribute("aria-current", !!current && a.dataset.id === current.id)); }

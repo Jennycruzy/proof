@@ -37,7 +37,7 @@ def test_the_finish_reason_and_retry_links_point_at_that_handling():
 
 
 def test_the_pause_links_point_at_the_pause_code():
-    assert 'pause.set("the model service refused' in lines("app.py", 233, 234) and "class Pause" in lines("app.py", 36, 66)
+    assert 'pause.set("the model service refused' in lines("app.py", 257, 258) and "class Pause" in lines("app.py", 38, 68)
     assert "account=True" in lines("engine.py", 187, 200) and "self.account_error" in lines("engine.py", 431, 435)
 
 

@@ -1,0 +1,615 @@
+{
+ "collected": "2026-12-19",
+ "issues": [
+  {
+   "id": "fw-01",
+   "ref": "pydantic/pydantic-ai#10153",
+   "title": "`NativeOutput` fails on Fireworks models despite Fireworks supporting `response_",
+   "created": "2026-10-12T23:14:40Z",
+   "state": "closed",
+   "first_h": 23.512777777777778,
+   "age_h": 1609.096699545,
+   "pr": false
+  },
+  {
+   "id": "fw-01",
+   "ref": "pydantic/pydantic-ai#10157",
+   "title": "Support `NativeOutput` on every `FireworksProvider` model",
+   "created": "2026-10-13T00:49:35Z",
+   "state": "closed",
+   "first_h": null,
+   "age_h": 1607.5147551005557,
+   "pr": true
+  },
+  {
+   "id": "fw-02",
+   "ref": "BerriAI/litellm#35382",
+   "title": "[Bug]: Fireworks Kimi K3 rejects tool_choice despite upstream support",
+   "created": "2026-07-31T17:28:20Z",
+   "state": "closed",
+   "first_h": null,
+   "age_h": 3366.868921767222,
+   "pr": false
+  },
+  {
+   "id": "fw-03",
+   "ref": "BerriAI/litellm#33036",
+   "title": "[Bug]: Fireworks content-embedded tool calls return finish_reason=stop instead o",
+   "created": "2026-07-13T04:57:07Z",
+   "state": "closed",
+   "first_h": null,
+   "age_h": 3811.389199545,
+   "pr": false
+  },
+  {
+   "id": "fw-04",
+   "ref": "BerriAI/litellm#26326",
+   "title": "[Bug]: Fireworks AI streaming responses leak `<think>` tags into `content` inste",
+   "created": "2026-04-23T10:39:30Z",
+   "state": "closed",
+   "first_h": 2221.788888888889,
+   "age_h": 5749.682810656111,
+   "pr": false
+  },
+  {
+   "id": "fw-05",
+   "ref": "BerriAI/litellm#35649",
+   "title": "[Bug]: Fireworks AI transformer passes dict-form reasoning_effort to API, causin",
+   "created": "2026-08-03T10:30:01Z",
+   "state": "closed",
+   "first_h": null,
+   "age_h": 3301.8408662116667,
+   "pr": false
+  },
+  {
+   "id": "fw-06",
+   "ref": "BerriAI/litellm#42186",
+   "title": "[Bug]: Moonshot: `400 Invalid request: text content is empty` when an assistant ",
+   "created": "2026-09-21T02:53:56Z",
+   "state": "closed",
+   "first_h": 1.4825,
+   "age_h": 2133.4422551005555,
+   "pr": false
+  },
+  {
+   "id": "fw-07",
+   "ref": "BerriAI/litellm#37270",
+   "title": "[Bug]: anthropic_messages drops plaintext reasoning across tool-call replay",
+   "created": "2026-08-18T10:41:13Z",
+   "state": "closed",
+   "first_h": 5.345277777777778,
+   "age_h": 2941.654199545,
+   "pr": false
+  },
+  {
+   "id": "fw-08",
+   "ref": "BerriAI/litellm#41301",
+   "title": "[Bug]: fireworks_ai drops reasoning_content from assistant messages since 1.100.",
+   "created": "2026-09-15T21:47:32Z",
+   "state": "closed",
+   "first_h": 6.392777777777778,
+   "age_h": 2258.548921767222,
+   "pr": false
+  },
+  {
+   "id": "fw-09",
+   "ref": "BerriAI/litellm#47179",
+   "title": "[Bug]: fireworks_ai/ and ollama/ return an empty successful completion for a 200",
+   "created": "2026-10-17T22:06:38Z",
+   "state": "open",
+   "first_h": 1466.5366666666666,
+   "age_h": 1490.230588433889,
+   "pr": false
+  },
+  {
+   "id": "fw-10",
+   "ref": "langchain-ai/langchain#37754",
+   "title": "Bug: Inflated Token Usage Reporting for accounts/fireworks/models/qwen3p6-plus w",
+   "created": "2026-05-28T18:34:32Z",
+   "state": "open",
+   "first_h": 15.423055555555555,
+   "age_h": 4901.765588433888,
+   "pr": false
+  },
+  {
+   "id": "fw-12",
+   "ref": "langchain-ai/langchain#42411",
+   "title": "core: finalize_tool_call_chunk accepts non-dict JSON tool-call arguments, causin",
+   "created": "2026-12-11T19:40:05Z",
+   "state": "open",
+   "first_h": 31.81111111111111,
+   "age_h": 172.6730884338889,
+   "pr": false
+  },
+  {
+   "id": "fw-13",
+   "ref": "langchain-ai/langchain#42406",
+   "title": "openai: ChatOpenAI.stream and astream crash with AttributeError when stream_opti",
+   "created": "2026-12-11T17:58:33Z",
+   "state": "open",
+   "first_h": 30.052777777777777,
+   "age_h": 174.3653106561111,
+   "pr": false
+  },
+  {
+   "id": "fw-15",
+   "ref": "run-llama/llama_index#20167",
+   "title": "[Bug]: Llama-index FireworksAI has an outdated list of supported models",
+   "created": "2025-10-28T22:34:01Z",
+   "state": "closed",
+   "first_h": 0.06527777777777778,
+   "age_h": 9985.774199545001,
+   "pr": false
+  },
+  {
+   "id": "fw-15",
+   "ref": "run-llama/llama_index#20169",
+   "title": "Update FireworksAI models",
+   "created": "2025-10-29T00:41:29Z",
+   "state": "closed",
+   "first_h": null,
+   "age_h": 9983.649755100556,
+   "pr": true
+  },
+  {
+   "id": "fw-16",
+   "ref": "run-llama/llama_index#20006",
+   "title": "[Bug]: Cannot use Fireworks Deepseek V3.1",
+   "created": "2025-10-03T16:18:52Z",
+   "state": "closed",
+   "first_h": 0.05583333333333333,
+   "age_h": 10592.026699545,
+   "pr": false
+  },
+  {
+   "id": "fw-17",
+   "ref": "run-llama/llama_index#14951",
+   "title": "[Feature Request]: Can llama-index-llms-fireworks support python 3.12 ?",
+   "created": "2024-07-25T02:06:11Z",
+   "state": "closed",
+   "first_h": 14.171944444444444,
+   "age_h": 21046.23808843389,
+   "pr": false
+  },
+  {
+   "id": "fw-17",
+   "ref": "run-llama/llama_index#14964",
+   "title": "fireworks 3.12 support",
+   "created": "2024-07-25T16:19:16Z",
+   "state": "closed",
+   "first_h": null,
+   "age_h": 21032.020032878332,
+   "pr": true
+  },
+  {
+   "id": "fw-18",
+   "ref": "pydantic/pydantic-ai#12085",
+   "title": "`FireworksProvider`: `p` version spellings and missing families leave current mo",
+   "created": "2026-10-31T00:28:13Z",
+   "state": "open",
+   "first_h": null,
+   "age_h": 1175.8708662116667,
+   "pr": false
+  },
+  {
+   "id": "fw-19",
+   "ref": "pydantic/pydantic-ai#12068",
+   "title": "GLM-5.3's `$ref` tool-argument fix (#10243) reaches only 4 of the routes that se",
+   "created": "2026-10-31T00:26:43Z",
+   "state": "closed",
+   "first_h": null,
+   "age_h": 1175.8958662116668,
+   "pr": false
+  },
+  {
+   "id": "fw-21",
+   "ref": "stanfordnlp/dspy#776",
+   "title": "Support for Fireworks API Models with DSPY ",
+   "created": "2024-04-04T23:06:31Z",
+   "state": "closed",
+   "first_h": null,
+   "age_h": 23713.232532878334,
+   "pr": false
+  },
+  {
+   "id": "fw-22",
+   "ref": "microsoft/autogen#1129",
+   "title": "[Bug]: name Field Compatibility Issue in AssistantAgent and UserProxyAgent with ",
+   "created": "2024-01-03T08:06:34Z",
+   "state": "closed",
+   "first_h": 1.0625,
+   "age_h": 25936.231699545,
+   "pr": false
+  },
+  {
+   "id": "fw-24",
+   "ref": "crewAIInc/crewAI#8010",
+   "title": "[FEATURE] Add Fireworks AI to native OpenAI-compatible provider routing",
+   "created": "2026-10-09T22:33:10Z",
+   "state": "closed",
+   "first_h": 0.8352777777777778,
+   "age_h": 1681.7883662116667,
+   "pr": false
+  },
+  {
+   "id": "fw-25",
+   "ref": "pydantic/pydantic-ai#12084",
+   "title": "`TogetherProvider`: prefix map misses current families, and `NativeOutput` is un",
+   "created": "2026-10-31T00:28:08Z",
+   "state": "closed",
+   "first_h": null,
+   "age_h": 1175.8722551005555,
+   "pr": false
+  },
+  {
+   "id": "fw-26",
+   "ref": "crewAIInc/crewAI#2729",
+   "title": "[BUG]  Incorrect `supports_response_schema` for OpenRouter models prevents struc",
+   "created": "2025-04-30T11:41:18Z",
+   "state": "closed",
+   "first_h": 3.673888888888889,
+   "age_h": 14340.65281065611,
+   "pr": false
+  },
+  {
+   "id": "fw-27",
+   "ref": "vercel/ai#25200",
+   "title": "@ai-sdk/openai-compatible does not map prompt_tokens_details.cache_write_tokens ",
+   "created": "2026-11-18T10:08:29Z",
+   "state": "closed",
+   "first_h": null,
+   "age_h": 734.1997551005556,
+   "pr": false
+  },
+  {
+   "id": "fw-30",
+   "ref": "vercel/ai#25089",
+   "title": "`streamFunctionCallArguments` on Vertex: every object argument gets an extra `\"<",
+   "created": "2026-11-16T04:43:06Z",
+   "state": "closed",
+   "first_h": null,
+   "age_h": 787.6228106561111,
+   "pr": false
+  },
+  {
+   "id": "fw-31",
+   "ref": "pydantic/pydantic-ai#12202",
+   "title": "Foundry partner-hosted DeepSeek Flash deployments silently clamp Responses API o",
+   "created": "2026-11-02T13:48:43Z",
+   "state": "open",
+   "first_h": null,
+   "age_h": 1114.529199545,
+   "pr": false
+  },
+  {
+   "id": "fw-32",
+   "ref": "Aider-AI/aider#3089",
+   "title": "token limit on fireworks deepseek v3 editor",
+   "created": "2025-01-31T14:08:31Z",
+   "state": "closed",
+   "first_h": 19.57138888888889,
+   "age_h": 16474.199199545,
+   "pr": false
+  },
+  {
+   "id": "fw-33",
+   "ref": "continuedev/continue#4007",
+   "title": "DeepSeek-R1 model has no \"continue generating\" option",
+   "created": "2025-02-06T23:48:11Z",
+   "state": "closed",
+   "first_h": 2136.706111111111,
+   "age_h": 16320.53808843389,
+   "pr": false
+  },
+  {
+   "id": "fw-34",
+   "ref": "vercel/ai#25654",
+   "title": "Graduate `experimental_streamTranslate` as `streamSpeechTranslation`",
+   "created": "2026-11-30T18:32:34Z",
+   "state": "closed",
+   "first_h": null,
+   "age_h": 437.7983662116667,
+   "pr": false
+  },
+  {
+   "id": "fw-35",
+   "ref": "pydantic/pydantic-ai#2513",
+   "title": "Add support for Free-Form Function Calling and Context Free Grammar constraints ",
+   "created": "2025-08-12T08:34:58Z",
+   "state": "open",
+   "first_h": 7.645833333333333,
+   "age_h": 11847.758366211667,
+   "pr": false
+  },
+  {
+   "id": "fw-36",
+   "ref": "pydantic/pydantic-ai#5445",
+   "title": "Unified thinking: audit-found gaps across providers",
+   "created": "2026-05-14T17:10:16Z",
+   "state": "open",
+   "first_h": 2.2930555555555556,
+   "age_h": 5239.170032878333,
+   "pr": false
+  },
+  {
+   "id": "fw-39",
+   "ref": "langchain-ai/langchain#40191",
+   "title": "feat(embeddings): support partner providers (voyageai, nomic, fireworks, togethe",
+   "created": "2026-09-04T04:58:17Z",
+   "state": "open",
+   "first_h": 3.903888888888889,
+   "age_h": 2539.3697551005557,
+   "pr": false
+  },
+  {
+   "id": "fw-40",
+   "ref": "BerriAI/litellm#56722",
+   "title": "[Bug]: Fireworks rerank silently drops instruction instead of sending it as task",
+   "created": "2026-12-06T21:45:22Z",
+   "state": "closed",
+   "first_h": 22.72,
+   "age_h": 290.5850328783333,
+   "pr": false
+  },
+  {
+   "id": "fw-41",
+   "ref": "BerriAI/litellm#26257",
+   "title": "[Bug]: Fireworks Kimi 2.6",
+   "created": "2026-04-22T15:52:31Z",
+   "state": "closed",
+   "first_h": 2197.0219444444447,
+   "age_h": 5768.465866211666,
+   "pr": false
+  },
+  {
+   "id": "fw-43",
+   "ref": "continuedev/continue#10405",
+   "title": "Error: Fireworks Kimi K2.5 - 400",
+   "created": "2026-02-11T02:15:58Z",
+   "state": "closed",
+   "first_h": null,
+   "age_h": 7462.075032878332,
+   "pr": false
+  },
+  {
+   "id": "fw-44",
+   "ref": "Aider-AI/aider#3282",
+   "title": "DeepSeek R1 + claude-3-5 often unresponsive or very slow: what can I verify?",
+   "created": "2025-02-17T13:49:27Z",
+   "state": "open",
+   "first_h": 9.46111111111111,
+   "age_h": 16066.516977322779,
+   "pr": false
+  },
+  {
+   "id": "fw-45",
+   "ref": "continuedev/continue#5630",
+   "title": "correct provider field in continue config.json for VScode",
+   "created": "2025-05-12T16:25:23Z",
+   "state": "closed",
+   "first_h": 343.2994444444444,
+   "age_h": 14047.91808843389,
+   "pr": false
+  },
+  {
+   "id": "gh-01",
+   "ref": "PyGithub/PyGithub#2932",
+   "title": "Check if a branch has been merged?",
+   "created": "2024-03-27T13:57:30Z",
+   "state": "open",
+   "first_h": 91.90527777777778,
+   "age_h": 23914.38281065611,
+   "pr": false
+  },
+  {
+   "id": "gh-02",
+   "ref": "PyGithub/PyGithub#2261",
+   "title": "How can you retrieve the description of a pull request associated with a commit?",
+   "created": "2022-06-17T19:35:08Z",
+   "state": "open",
+   "first_h": 2125.8880555555556,
+   "age_h": 39484.755588433894,
+   "pr": false
+  },
+  {
+   "id": "gh-03",
+   "ref": "PyGithub/PyGithub#2418",
+   "title": "How to get HTML content of README?",
+   "created": "2023-02-10T19:48:49Z",
+   "state": "open",
+   "first_h": null,
+   "age_h": 33772.52753287833,
+   "pr": false
+  },
+  {
+   "id": "gh-04",
+   "ref": "PyGithub/PyGithub#3013",
+   "title": "How to join use multiple language qualifiers in code search?",
+   "created": "2024-08-07T08:23:28Z",
+   "state": "closed",
+   "first_h": 0.7558333333333334,
+   "age_h": 20727.950032878332,
+   "pr": false
+  },
+  {
+   "id": "gh-05",
+   "ref": "PyGithub/PyGithub#2950",
+   "title": "How to make conditional requests if appropriate in PyGithub?",
+   "created": "2024-04-12T14:25:39Z",
+   "state": "open",
+   "first_h": null,
+   "age_h": 23529.913643989443,
+   "pr": false
+  },
+  {
+   "id": "gh-06",
+   "ref": "PyGithub/PyGithub#2847",
+   "title": "Is it possible to get workflow run for a specific `run attempt`?",
+   "created": "2023-11-23T14:51:46Z",
+   "state": "closed",
+   "first_h": null,
+   "age_h": 26913.478366211664,
+   "pr": false
+  },
+  {
+   "id": "gh-07",
+   "ref": "PyGithub/PyGithub#2069",
+   "title": "Issue Events / Timeline Events API question",
+   "created": "2021-10-01T22:49:31Z",
+   "state": "open",
+   "first_h": 440.81805555555553,
+   "age_h": 45697.51586621167,
+   "pr": false
+  },
+  {
+   "id": "gh-08",
+   "ref": "PyGithub/PyGithub#1401",
+   "title": "Linked pull requests",
+   "created": "2020-02-16T16:17:55Z",
+   "state": "closed",
+   "first_h": 111.83833333333334,
+   "age_h": 59936.04253287834,
+   "pr": false
+  },
+  {
+   "id": "gh-09",
+   "ref": "PyGithub/PyGithub#2371",
+   "title": "PR get_comments() paginated list returns empty while pull.comments shows more",
+   "created": "2022-12-06T06:37:36Z",
+   "state": "closed",
+   "first_h": 505.4275,
+   "age_h": 35369.71447732278,
+   "pr": false
+  },
+  {
+   "id": "gh-10",
+   "ref": "PyGithub/PyGithub#256",
+   "title": "PullRequest.mergeable spuriously returns None on first run",
+   "created": "2014-07-10T21:27:16Z",
+   "state": "closed",
+   "first_h": 2.6880555555555556,
+   "age_h": 109058.88669954501,
+   "pr": false
+  },
+  {
+   "id": "gh-11",
+   "ref": "PyGithub/PyGithub#2869",
+   "title": "Unable to Get a Tag's Message ",
+   "created": "2024-01-09T10:13:37Z",
+   "state": "open",
+   "first_h": 3.8075,
+   "age_h": 25790.114199544998,
+   "pr": false
+  },
+  {
+   "id": "gh-12",
+   "ref": "PyGithub/PyGithub#824",
+   "title": "There is a limit of 1000 results per search.",
+   "created": "2018-06-21T00:48:16Z",
+   "state": "closed",
+   "first_h": 35.36472222222222,
+   "age_h": 74471.536699545,
+   "pr": false
+  },
+  {
+   "id": "gh-13",
+   "ref": "PyGithub/PyGithub#266",
+   "title": "Differentiate between \"no stats to generate\" (204) and \"not ready\" (202)",
+   "created": "2014-08-03T10:32:33Z",
+   "state": "closed",
+   "first_h": 8.85,
+   "age_h": 108493.79864398944,
+   "pr": false
+  },
+  {
+   "id": "gh-14",
+   "ref": "PyGithub/PyGithub#2768",
+   "title": "404 Git diff of pull request",
+   "created": "2023-09-27T08:46:49Z",
+   "state": "open",
+   "first_h": 73.95444444444445,
+   "age_h": 28287.560866211665,
+   "pr": false
+  },
+  {
+   "id": "gh-15",
+   "ref": "PyGithub/PyGithub#2717",
+   "title": "Inquiry about Retrieving Branch Creation Time using PyGitHub",
+   "created": "2023-08-14T05:40:47Z",
+   "state": "open",
+   "first_h": null,
+   "age_h": 29346.66142176722,
+   "pr": false
+  },
+  {
+   "id": "gh-16",
+   "ref": "PyGithub/PyGithub#1603",
+   "title": "Is it possible to get the hyperlinks of issues' body?",
+   "created": "2020-07-14T19:22:32Z",
+   "state": "closed",
+   "first_h": 2.4566666666666666,
+   "age_h": 56356.96558843389,
+   "pr": false
+  },
+  {
+   "id": "gh-17",
+   "ref": "PyGithub/PyGithub#1792",
+   "title": "Getting new commits sha after merging of pull request ",
+   "created": "2020-12-18T13:34:11Z",
+   "state": "closed",
+   "first_h": 2296.051388888889,
+   "age_h": 52594.771421767226,
+   "pr": false
+  },
+  {
+   "id": "gh-18",
+   "ref": "PyGithub/PyGithub#2082",
+   "title": "Support for listing Security Advisories",
+   "created": "2021-10-19T12:04:05Z",
+   "state": "open",
+   "first_h": 16.12611111111111,
+   "age_h": 45276.27308843389,
+   "pr": false
+  },
+  {
+   "id": "gh-19",
+   "ref": "github/rest-api-description#7405",
+   "title": "Documented GitHub Actions step logs endpoint consistently returns 404",
+   "created": "2026-11-03T08:34:15Z",
+   "state": "open",
+   "first_h": 217.96944444444443,
+   "age_h": 1095.7703106561112,
+   "pr": false
+  },
+  {
+   "id": "gh-20",
+   "ref": "PyGithub/PyGithub#2369",
+   "title": "[Feature Request] Add support for X-GitHub-Api-Version HTTP header",
+   "created": "2022-11-28T22:56:40Z",
+   "state": "open",
+   "first_h": null,
+   "age_h": 35545.396699544995,
+   "pr": false
+  },
+  {
+   "id": "gh-21",
+   "ref": "PyGithub/PyGithub#2567",
+   "title": "Support GraphQL closingIssuesReferences",
+   "created": "2023-06-22T21:20:50Z",
+   "state": "open",
+   "first_h": 11.398333333333333,
+   "age_h": 30602.99392176722,
+   "pr": false
+  },
+  {
+   "id": "gh-22",
+   "ref": "PyGithub/PyGithub#2424",
+   "title": "is it possible to get private members of the organization (e.g. for logged in se",
+   "created": "2023-02-16T17:55:51Z",
+   "state": "closed",
+   "first_h": 0.12666666666666668,
+   "age_h": 33630.41031065611,
+   "pr": false
+  }
+ ]
+}

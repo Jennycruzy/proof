@@ -1,5 +1,5 @@
 """PROOF web server: start races, stream them live, keep every result for the gallery."""
-import asyncio, hashlib, html, ipaddress, json, os, re, shutil, time, uuid
+import asyncio, hashlib, html, importlib.util, ipaddress, json, os, re, shutil, time, uuid
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -28,7 +28,9 @@ PAUSE_RETRY = 900          # after a pause, one race may try again this many sec
 LOW_DISK = 1 << 30         # bytes free under which health raises the disk flag
 WEB = ROOT / "web"
 ANSWERS_FILE = ROOT / "bench" / "answers.json"
+WAITS_FILE = ROOT / "bench" / "issue_waits.json"
 HANDCALLS = ROOT / "bench" / "handcalls"
+FAST_CLAIM_S = 6           # the landing page says "about five seconds" only while the median stays under this
 
 
 # ---------------------------------------------------------------- state
@@ -104,6 +106,27 @@ app = FastAPI(title="PROOF", lifespan=lifespan)
 
 def db():
     return store.connect(DB_PATH)
+
+
+_WAITS_MOD = None
+
+
+def _issue_waits():
+    """scripts/issue_waits.py, which reads bench/issue_waits.json (scripts/ is not a package)."""
+    global _WAITS_MOD
+    if _WAITS_MOD is None:
+        spec = importlib.util.spec_from_file_location("issue_waits", ROOT / "scripts" / "issue_waits.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _WAITS_MOD = mod
+    return _WAITS_MOD
+
+
+def _json_file(path):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
 
 
 class Ask(BaseModel):
@@ -429,6 +452,15 @@ def answers():
 @app.get("/api/vendors")
 def vendors():
     return [{"id": k, "name": v["name"], "examples": v["examples"]} for k, v in engine.VENDORS.items() if v["listed"]]
+
+
+@app.get("/api/waits")
+def waits():
+    """How long developers waited on the GitHub issues our test questions came from, from the saved file."""
+    doc, answers = _json_file(WAITS_FILE), _json_file(ANSWERS_FILE)
+    if doc is None or answers is None:
+        return {"questions": None, "over_week": None, "over_day": None, "no_reply": None, "collected": None}
+    return _issue_waits().figures(doc, answers)
 
 
 @app.get("/api/stats")

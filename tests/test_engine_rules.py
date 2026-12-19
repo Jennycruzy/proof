@@ -509,3 +509,276 @@ def test_these_outputs_show_a_script_that_left_by_the_wrong_door():
 
 def test_an_ordinary_error_is_not_an_off_route_error():
     assert not engine.OFF_ROUTE.search("KeyError: 'choices'")
+
+
+# ---- the runner's script is written without a thinking phase
+
+def test_a_runner_asks_for_no_thinking_and_a_reviewer_does_not():
+    seen = []
+
+    def handler(r):
+        seen.append(json.loads(r.content))
+        return httpx.Response(200, content=sse(delta("x", finish="stop")))
+
+    m = model_for(handler)
+    asyncio.run(m.write([{"role": "user", "content": "q"}], 0.2))
+    stream(model_for(handler))
+    assert seen[0]["reasoning_effort"] == "none" and "reasoning_effort" not in seen[1]
+
+
+def test_a_model_that_refuses_the_setting_is_asked_again_without_it():
+    seen = []
+
+    def handler(r):
+        seen.append(json.loads(r.content))
+        if "reasoning_effort" in seen[-1]:
+            return httpx.Response(400, text="unsupported parameter")
+        return httpx.Response(200, content=sse(delta("ok", finish="stop")))
+
+    assert asyncio.run(model_for(handler).write([{"role": "user", "content": "q"}], 0.2)).text == "ok"
+    assert len(seen) == 2
+
+
+def test_other_errors_are_not_asked_twice():
+    seen = []
+
+    def handler(r):
+        seen.append(1)
+        return httpx.Response(401, text="bad key")
+
+    with pytest.raises(engine.ModelError):
+        asyncio.run(model_for(handler).write([{"role": "user", "content": "q"}], 0.2))
+    assert len(seen) == 1
+
+
+def test_calls_made_names_graphql_and_skips_library_addresses():
+    bases = ["http://127.0.0.1:8781/github", "http://127.0.0.1:8781/github-graphql", "http://127.0.0.1:8781/fireworks"]
+    assert engine.calls_made('httpx.post("http://127.0.0.1:8781/github-graphql", json={"query": q})', bases) == ["POST /graphql"]
+    code = 'client = OpenAI(base_url="http://127.0.0.1:8781/fireworks/inference/v1")\nclient.chat.completions.create(model="auto")'
+    assert engine.calls_made(code, bases) == ["client.chat.completions.create"]
+    assert engine._short_result('GET /x -> 404 {') == "GET /x -> 404" and engine._short_result("{") == "no clear output"
+
+
+# ---- a repair thinks first, with room to finish
+
+def test_a_thinking_reply_gets_more_room_and_no_effort_setting():
+    seen = []
+
+    def handler(r):
+        seen.append(json.loads(r.content))
+        return httpx.Response(200, content=sse(delta("x", finish="stop")))
+
+    m = model_for(handler)
+    asyncio.run(m.think([{"role": "user", "content": "q"}], 0.2))
+    assert seen[0]["max_tokens"] == engine.THINK_TOKENS > engine.MAX_TOKENS and "reasoning_effort" not in seen[0]
+
+
+class TwoWays(FakeModel):
+    """Remembers which way each runner's script and each review was asked for."""
+
+    def __init__(self, *a):
+        super().__init__(*a)
+        self.ways = []
+
+    async def _ask(self, how, msgs, temperature, on_progress):
+        kind = "review" if "The script concluded" in msgs[-1]["content"] or "Does this script genuinely" in msgs[-1]["content"] else "script"
+        self.ways.append((kind, how, len(msgs)))
+        return await FakeModel.stream(self, msgs, temperature, on_progress)
+
+    async def write(self, msgs, temperature, on_progress=None):
+        return await self._ask("write", msgs, temperature, on_progress)
+
+    async def think(self, msgs, temperature, on_progress=None):
+        return await self._ask("think", msgs, temperature, on_progress)
+
+    async def stream(self, msgs, temperature, on_progress=None):
+        return await self._ask("stream", msgs, temperature, on_progress)
+
+
+async def test_the_first_script_is_written_straight_away_and_repairs_think():
+    m = TwoWays(lambda lane, msgs: code_block("crash"))
+    await race(m)
+    assert {w for w in m.ways if w[2] == 2} == {("script", "write", 2)}
+    assert {w[1] for w in m.ways if w[2] > 2} == {"think"}
+
+
+async def test_a_repair_that_ran_out_of_room_is_followed_by_one_that_does_not_think():
+    def writer(lane, msgs):
+        return engine.Reply("", 0.05, 8000, "fake", 0.01, "length") if len(msgs) == 4 else code_block("crash")
+    m = TwoWays(writer)
+    await race(m)
+    assert {w[1] for w in m.ways if w[2] == 4} == {"think"} and {w[1] for w in m.ways if w[2] == 6} == {"write"}
+
+
+# ---- a reviewer reply nobody can read
+
+async def test_an_empty_review_is_asked_once_more_and_the_second_reply_counts():
+    seen = {}
+
+    def reviewer(m):
+        key = m[0]["content"]
+        seen[key] = seen.get(key, 0) + 1
+        return "" if seen[key] == 1 else "FAITHFUL\nit asserts the field"
+    m = TwoWays(lambda lane, msgs: code_block(f"yes {lane}"), reviewer)
+    final, events, _ = await race(m)
+    assert final["verdict"] == "YES" and {"stream", "think"} == {w[1] for w in m.ways if w[0] == "review"}
+    assert all(e["asked_again"] and not e["unparsed"] for e in kinds(events, "review_done"))
+
+
+async def test_a_review_that_stays_unreadable_is_asked_twice_at_most_and_never_accepted():
+    m = TwoWays(lambda lane, msgs: code_block("yes"), lambda msgs: "I think it might be fine")
+    final, events, _ = await race(m)
+    done = kinds(events, "review_done")
+    assert final["verdict"] == "UNSURE" and final["tally"]["yes"] == 0
+    assert all(e["unparsed"] and not e["accepted"] for e in done)
+    assert sum(w[0] == "review" for w in m.ways) == 2 * len(done)
+
+
+async def test_a_clear_rejection_is_not_asked_again():
+    m = TwoWays(lambda lane, msgs: code_block("yes"), lambda msgs: "UNFAITHFUL\nno assertion")
+    _, events, _ = await race(m)
+    assert not any(e["asked_again"] for e in kinds(events, "review_done"))
+    assert {w[1] for w in m.ways if w[0] == "review"} == {"stream"}
+
+
+# ---- an example that does not have what was asked about
+
+@pytest.mark.parametrize("text", [
+    "AssertionError: the list is empty", "Could not resolve to a Release with the tag v0", "0 matching files returned",
+    "no webhooks found for this repository", "verified: None", "results: []",
+    "The script only checked arbitrary old releases", "the chosen model contains no adapter files"])
+def test_these_suggest_the_example_lacked_the_thing(text):
+    assert engine.example_may_be_wrong(text)
+
+
+@pytest.mark.parametrize("text", ["KeyError: 'choices'", "SyntaxError: invalid syntax", "HTTP 422 unknown field 'foo'",
+                                  "Invalid model id", "", None])
+def test_these_say_nothing_about_the_example(text):
+    assert not engine.example_may_be_wrong(text)
+
+
+class Says(FakeSandbox):
+    def __init__(self, out, rc=0):
+        super().__init__()
+        self.out, self.rc = out, rc
+
+    async def run(self, code, timeout, race):
+        return {"out": self.out, "rc": self.rc, "s": 0.1}
+
+
+async def test_a_failed_assertion_sends_the_runner_to_find_a_real_example():
+    m = FakeModel(lambda lane, msgs: code_block("x"))
+    await race(m, sandbox=Says("Traceback\nAssertionError: no labels on this item", 1))
+    repairs = [p[-1]["content"] for p in writers_prompts(m) if len(p) > 2]
+    assert repairs and all(engine.FIND_EXAMPLE in r for r in repairs)
+
+
+async def test_a_broken_script_is_not_told_to_look_for_another_example():
+    m = FakeModel(lambda lane, msgs: code_block("crash"))
+    await race(m)
+    assert not any(engine.FIND_EXAMPLE in p[-1]["content"] for p in writers_prompts(m))
+
+
+async def test_a_no_rejected_for_its_example_is_sent_to_find_one_and_never_counts():
+    m = FakeModel(lambda lane, msgs: code_block("x"), lambda msgs: "SCRIPT_BUG\nthe chosen item has no attachments")
+    final, _, _ = await race(m, sandbox=Says("VERDICT: NO - attachments field is empty"))
+    assert final["verdict"] == "UNSURE" and final["tally"]["no"] == 0
+    assert any(engine.FIND_EXAMPLE in p[-1]["content"] for p in writers_prompts(m))
+
+
+# ---- a download the API hands out on another host
+
+def test_a_signed_download_address_is_proof_but_other_redirects_are_not():
+    assert "signed, temporary download address" in engine.REVIEW_YES
+    assert "login page" in engine.REVIEW_YES and "moved API path proves nothing" in engine.REVIEW_YES
+    assert "what the file contains still needs the file" in engine.REVIEW_YES
+
+
+async def test_a_runner_that_followed_a_download_off_the_api_is_told_to_assert_the_address():
+    m = FakeModel(lambda lane, msgs: code_block("x"))
+    await race(m, sandbox=Says("ConnectionError: Failed to resolve 'files.example.net'", 1))
+    r = [p[-1]["content"] for p in writers_prompts(m) if len(p) > 2][0]
+    assert "signature or expiry" in r and "was not opened" in r
+
+
+# ---- a 404 on the very path the question asked about
+
+ASKED = "Can I fetch a past chat completion again by its id (GET /chat/completions/{id})?"
+CALLED = 'import requests\nrequests.get(f"http://127.0.0.1:8781/fireworks/inference/v1/chat/completions/{cid}")'
+BASES = ["http://127.0.0.1:8781/fireworks"]
+
+
+@pytest.mark.parametrize("question", [ASKED, ASKED.replace("{id}", "<id>"), ASKED.replace("{id}", ":id")])
+def test_a_missing_route_that_the_question_names_is_an_answer(question):
+    assert engine.asked_path_missing(question, CALLED, "404 Path not found", BASES)
+
+
+@pytest.mark.parametrize("question,code,evidence", [
+    (ASKED, CALLED, "404 Not Found"),
+    (ASKED, CALLED, "404 completion not found"),
+    (ASKED, CALLED.replace("chat/completions", "completions"), "404 Path not found"),
+    ("Can I fetch a past chat completion again by its id?", CALLED, "404 Path not found"),
+    ("Can I use /chat/completions with tools?", CALLED, "404 Path not found"),
+    (ASKED, "", "404 Path not found"),
+    (ASKED, CALLED, ""),
+])
+def test_a_guessed_path_or_a_missing_item_is_still_not_an_answer(question, code, evidence):
+    assert not engine.asked_path_missing(question, code, evidence, BASES)
+
+
+class SameReply(FakeSandbox):
+    async def run(self, code, timeout, race):
+        return {"out": "VERDICT: NO - 404 Path not found", "rc": 0, "s": 0.1}
+
+
+async def test_two_different_scripts_on_the_named_path_settle_a_no_but_copies_do_not():
+    def block(lib):
+        return "```python\n" + CALLED.replace("requests", lib) + "\n```"
+    final, _, _ = await race(FakeModel(lambda lane, msgs: block("httpx" if lane % 2 else "requests")), sandbox=SameReply(), question=ASKED)
+    assert final["verdict"] == "NO"
+    final, _, _ = await race(FakeModel(lambda lane, msgs: block("requests")), sandbox=SameReply(), question=ASKED)
+    assert final["verdict"] == "UNSURE"
+
+
+# ---- an empty list for one of several things asked
+
+def test_one_empty_field_is_accepted_only_beside_a_filled_one():
+    assert "at least one is filled in as asked" in engine.REVIEW_YES
+    assert "If every one is empty, or a field is missing, that is not proof" in engine.REVIEW_YES
+
+
+def test_the_search_for_an_example_has_an_end():
+    assert "at most 8 candidates" in engine.FIND_EXAMPLE and "which one was empty" in engine.FIND_EXAMPLE
+
+
+# ---- a usage counter that every runner shares
+
+@pytest.mark.parametrize("text", [
+    "304 returned empty body but rate limit still decreased on conditional requests (4850 -> 4846)",
+    "ETag gave 304 but X-RateLimit-Remaining dropped by 2 (4841 -> 4839), so it still costs rate limit",
+    "304 returned but rate limit was still consumed: remaining 4831 -> 4829",
+    "AssertionError: rate limit consumed: 4858 -> 4854", "the request still counts against the quota"])
+def test_a_counter_that_went_down_is_recognised(text):
+    assert engine.counter_moved(text)
+
+
+@pytest.mark.parametrize("text", [
+    "429 API rate limit exceeded", "the rate limit is 30 requests per minute", "422 Only the first 1000 search results are available",
+    "page size capped at 100", "x-ratelimit-remaining header is missing", "max_tokens was ignored", "", None])
+def test_a_limit_that_did_not_move_is_not(text):
+    assert not engine.counter_moved(text)
+
+
+async def test_a_no_from_a_shared_counter_never_counts_and_the_runner_learns_how_to_test_it():
+    m = FakeModel(lambda lane, msgs: code_block(f"x{lane}"))
+    final, events, _ = await race(m, sandbox=Says("VERDICT: NO - 304 but x-ratelimit-remaining dropped 4850 -> 4846"))
+    assert final["verdict"] == "UNSURE" and final["tally"]["no"] == 0 and not kinds(events, "review_start")
+    repairs = [p[-1]["content"] for p in writers_prompts(m) if len(p) > 2]
+    assert repairs and all(engine.SHARED_COUNTER in r for r in repairs)
+    assert all("same usage counter" in t["result"] for t in final["tried"])
+
+
+async def test_a_yes_rejected_because_the_counter_moved_is_told_the_same():
+    m = FakeModel(lambda lane, msgs: code_block("yes"), lambda msgs: "UNFAITHFUL\nthe rate limit remaining dropped from 10 to 8")
+    await race(m)
+    assert any(engine.SHARED_COUNTER in p[-1]["content"] for p in writers_prompts(m))

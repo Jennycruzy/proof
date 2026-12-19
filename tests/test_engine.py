@@ -485,6 +485,30 @@ async def test_a_runner_that_repeats_a_no_is_asked_for_a_different_check_and_can
     assert final["verdict"] == "NO" and final["tally"]["no"] == 2 and len(kinds(events, "vote")) == 2
 
 
+def test_a_server_failure_is_told_apart_from_a_real_refusal():
+    for text in ('allowed_tools status 500/500: {"type": "server_error", "code": "internal_error"}', "HTTP 503 Service Unavailable",
+                 "status=502 bad gateway", "An internal error occurred."):
+        assert engine.server_fault(text), text
+    for text in ("422 Only the first 1000 search results are available", "per_page=500 returned 100 items", "returned 500 items",
+                 "the response has no created_at field", "", None):
+        assert not engine.server_fault(text), text
+
+
+async def test_two_server_failures_do_not_make_a_no():
+    class Failing(FakeSandbox):
+        async def run(self, code, timeout, race):
+            return {"out": "VERDICT: NO - status 500: An internal error occurred.", "rc": 0, "s": 0.1}
+
+    def writer(lane, m):
+        return f"```python\nimport httpx\nhttpx.get('http://127.0.0.1:8781/fireworks/inference/v1/models?page={lane}')\n```"
+
+    model = FakeModel(writer)
+    final, events, _ = await race(model, sandbox=Failing())
+    assert final["verdict"] == "UNSURE" and final["tally"]["no"] == 0 and not kinds(events, "review_start")
+    assert all("the server failed" in x["result"] for x in final["tried"])
+    assert any("does not show the feature is missing" in p[-1]["content"] for p in model.prompts)
+
+
 async def test_two_runners_guessing_the_same_404_path_give_no_verdict():
     model = FakeModel(lambda lane, m: code_block("no"))
     final, events, _ = await race(model)

@@ -557,3 +557,145 @@ def test_calls_made_names_graphql_and_skips_library_addresses():
     code = 'client = OpenAI(base_url="http://127.0.0.1:8781/fireworks/inference/v1")\nclient.chat.completions.create(model="auto")'
     assert engine.calls_made(code, bases) == ["client.chat.completions.create"]
     assert engine._short_result('GET /x -> 404 {') == "GET /x -> 404" and engine._short_result("{") == "no clear output"
+
+
+# ---- a repair thinks first, with room to finish
+
+def test_a_thinking_reply_gets_more_room_and_no_effort_setting():
+    seen = []
+
+    def handler(r):
+        seen.append(json.loads(r.content))
+        return httpx.Response(200, content=sse(delta("x", finish="stop")))
+
+    m = model_for(handler)
+    asyncio.run(m.think([{"role": "user", "content": "q"}], 0.2))
+    assert seen[0]["max_tokens"] == engine.THINK_TOKENS > engine.MAX_TOKENS and "reasoning_effort" not in seen[0]
+
+
+class TwoWays(FakeModel):
+    """Remembers which way each runner's script and each review was asked for."""
+
+    def __init__(self, *a):
+        super().__init__(*a)
+        self.ways = []
+
+    async def _ask(self, how, msgs, temperature, on_progress):
+        kind = "review" if "The script concluded" in msgs[-1]["content"] or "Does this script genuinely" in msgs[-1]["content"] else "script"
+        self.ways.append((kind, how, len(msgs)))
+        return await FakeModel.stream(self, msgs, temperature, on_progress)
+
+    async def write(self, msgs, temperature, on_progress=None):
+        return await self._ask("write", msgs, temperature, on_progress)
+
+    async def think(self, msgs, temperature, on_progress=None):
+        return await self._ask("think", msgs, temperature, on_progress)
+
+    async def stream(self, msgs, temperature, on_progress=None):
+        return await self._ask("stream", msgs, temperature, on_progress)
+
+
+async def test_the_first_script_is_written_straight_away_and_repairs_think():
+    m = TwoWays(lambda lane, msgs: code_block("crash"))
+    await race(m)
+    assert {w for w in m.ways if w[2] == 2} == {("script", "write", 2)}
+    assert {w[1] for w in m.ways if w[2] > 2} == {"think"}
+
+
+async def test_a_repair_that_ran_out_of_room_is_followed_by_one_that_does_not_think():
+    def writer(lane, msgs):
+        return engine.Reply("", 0.05, 8000, "fake", 0.01, "length") if len(msgs) == 4 else code_block("crash")
+    m = TwoWays(writer)
+    await race(m)
+    assert {w[1] for w in m.ways if w[2] == 4} == {"think"} and {w[1] for w in m.ways if w[2] == 6} == {"write"}
+
+
+# ---- a reviewer reply nobody can read
+
+async def test_an_empty_review_is_asked_once_more_and_the_second_reply_counts():
+    seen = {}
+
+    def reviewer(m):
+        key = m[0]["content"]
+        seen[key] = seen.get(key, 0) + 1
+        return "" if seen[key] == 1 else "FAITHFUL\nit asserts the field"
+    m = TwoWays(lambda lane, msgs: code_block(f"yes {lane}"), reviewer)
+    final, events, _ = await race(m)
+    assert final["verdict"] == "YES" and {"stream", "think"} == {w[1] for w in m.ways if w[0] == "review"}
+    assert all(e["asked_again"] and not e["unparsed"] for e in kinds(events, "review_done"))
+
+
+async def test_a_review_that_stays_unreadable_is_asked_twice_at_most_and_never_accepted():
+    m = TwoWays(lambda lane, msgs: code_block("yes"), lambda msgs: "I think it might be fine")
+    final, events, _ = await race(m)
+    done = kinds(events, "review_done")
+    assert final["verdict"] == "UNSURE" and final["tally"]["yes"] == 0
+    assert all(e["unparsed"] and not e["accepted"] for e in done)
+    assert sum(w[0] == "review" for w in m.ways) == 2 * len(done)
+
+
+async def test_a_clear_rejection_is_not_asked_again():
+    m = TwoWays(lambda lane, msgs: code_block("yes"), lambda msgs: "UNFAITHFUL\nno assertion")
+    _, events, _ = await race(m)
+    assert not any(e["asked_again"] for e in kinds(events, "review_done"))
+    assert {w[1] for w in m.ways if w[0] == "review"} == {"stream"}
+
+
+# ---- an example that does not have what was asked about
+
+@pytest.mark.parametrize("text", [
+    "AssertionError: the list is empty", "Could not resolve to a Release with the tag v0", "0 matching files returned",
+    "no webhooks found for this repository", "verified: None", "results: []",
+    "The script only checked arbitrary old releases", "the chosen model contains no adapter files"])
+def test_these_suggest_the_example_lacked_the_thing(text):
+    assert engine.example_may_be_wrong(text)
+
+
+@pytest.mark.parametrize("text", ["KeyError: 'choices'", "SyntaxError: invalid syntax", "HTTP 422 unknown field 'foo'",
+                                  "Invalid model id", "", None])
+def test_these_say_nothing_about_the_example(text):
+    assert not engine.example_may_be_wrong(text)
+
+
+class Says(FakeSandbox):
+    def __init__(self, out, rc=0):
+        super().__init__()
+        self.out, self.rc = out, rc
+
+    async def run(self, code, timeout, race):
+        return {"out": self.out, "rc": self.rc, "s": 0.1}
+
+
+async def test_a_failed_assertion_sends_the_runner_to_find_a_real_example():
+    m = FakeModel(lambda lane, msgs: code_block("x"))
+    await race(m, sandbox=Says("Traceback\nAssertionError: no labels on this item", 1))
+    repairs = [p[-1]["content"] for p in writers_prompts(m) if len(p) > 2]
+    assert repairs and all(engine.FIND_EXAMPLE in r for r in repairs)
+
+
+async def test_a_broken_script_is_not_told_to_look_for_another_example():
+    m = FakeModel(lambda lane, msgs: code_block("crash"))
+    await race(m)
+    assert not any(engine.FIND_EXAMPLE in p[-1]["content"] for p in writers_prompts(m))
+
+
+async def test_a_no_rejected_for_its_example_is_sent_to_find_one_and_never_counts():
+    m = FakeModel(lambda lane, msgs: code_block("x"), lambda msgs: "SCRIPT_BUG\nthe chosen item has no attachments")
+    final, _, _ = await race(m, sandbox=Says("VERDICT: NO - attachments field is empty"))
+    assert final["verdict"] == "UNSURE" and final["tally"]["no"] == 0
+    assert any(engine.FIND_EXAMPLE in p[-1]["content"] for p in writers_prompts(m))
+
+
+# ---- a download the API hands out on another host
+
+def test_a_signed_download_address_is_proof_but_other_redirects_are_not():
+    assert "signed, temporary download address" in engine.REVIEW_YES
+    assert "login page" in engine.REVIEW_YES and "moved API path proves nothing" in engine.REVIEW_YES
+    assert "what the file contains still needs the file" in engine.REVIEW_YES
+
+
+async def test_a_runner_that_followed_a_download_off_the_api_is_told_to_assert_the_address():
+    m = FakeModel(lambda lane, msgs: code_block("x"))
+    await race(m, sandbox=Says("ConnectionError: Failed to resolve 'files.example.net'", 1))
+    r = [p[-1]["content"] for p in writers_prompts(m) if len(p) > 2][0]
+    assert "signature or expiry" in r and "was not opened" in r

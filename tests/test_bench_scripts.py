@@ -207,7 +207,7 @@ def clock(monkeypatch):
 
 def throttled(monkeypatch, clock, tokens, took, tps=100):
     """A Throttled model whose real reply has `tokens` tokens and took `took` seconds."""
-    async def fake(self, msgs, temperature, on_progress=None, effort=None):
+    async def fake(self, msgs, temperature, on_progress=None, effort=None, limit=None):
         clock.now += took
         return Reply("text", took, tokens, "m", 0.0, "stop")
     monkeypatch.setattr(engine.FireworksModel, "stream", fake)

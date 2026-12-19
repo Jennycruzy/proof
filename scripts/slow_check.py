@@ -18,9 +18,9 @@ class Throttled(engine.FireworksModel):
         super().__init__()
         self.tps = tps
 
-    async def stream(self, msgs, temperature, on_progress=None):
+    async def stream(self, msgs, temperature, on_progress=None, effort=None):
         t0 = time.time()
-        rep = await super().stream(msgs, temperature, on_progress)
+        rep = await super().stream(msgs, temperature, on_progress, effort)
         wait = rep.tokens / self.tps - (time.time() - t0)
         if wait > 0:
             await asyncio.sleep(wait)

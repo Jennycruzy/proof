@@ -509,3 +509,51 @@ def test_these_outputs_show_a_script_that_left_by_the_wrong_door():
 
 def test_an_ordinary_error_is_not_an_off_route_error():
     assert not engine.OFF_ROUTE.search("KeyError: 'choices'")
+
+
+# ---- the runner's script is written without a thinking phase
+
+def test_a_runner_asks_for_no_thinking_and_a_reviewer_does_not():
+    seen = []
+
+    def handler(r):
+        seen.append(json.loads(r.content))
+        return httpx.Response(200, content=sse(delta("x", finish="stop")))
+
+    m = model_for(handler)
+    asyncio.run(m.write([{"role": "user", "content": "q"}], 0.2))
+    stream(model_for(handler))
+    assert seen[0]["reasoning_effort"] == "none" and "reasoning_effort" not in seen[1]
+
+
+def test_a_model_that_refuses_the_setting_is_asked_again_without_it():
+    seen = []
+
+    def handler(r):
+        seen.append(json.loads(r.content))
+        if "reasoning_effort" in seen[-1]:
+            return httpx.Response(400, text="unsupported parameter")
+        return httpx.Response(200, content=sse(delta("ok", finish="stop")))
+
+    assert asyncio.run(model_for(handler).write([{"role": "user", "content": "q"}], 0.2)).text == "ok"
+    assert len(seen) == 2
+
+
+def test_other_errors_are_not_asked_twice():
+    seen = []
+
+    def handler(r):
+        seen.append(1)
+        return httpx.Response(401, text="bad key")
+
+    with pytest.raises(engine.ModelError):
+        asyncio.run(model_for(handler).write([{"role": "user", "content": "q"}], 0.2))
+    assert len(seen) == 1
+
+
+def test_calls_made_names_graphql_and_skips_library_addresses():
+    bases = ["http://127.0.0.1:8781/github", "http://127.0.0.1:8781/github-graphql", "http://127.0.0.1:8781/fireworks"]
+    assert engine.calls_made('httpx.post("http://127.0.0.1:8781/github-graphql", json={"query": q})', bases) == ["POST /graphql"]
+    code = 'client = OpenAI(base_url="http://127.0.0.1:8781/fireworks/inference/v1")\nclient.chat.completions.create(model="auto")'
+    assert engine.calls_made(code, bases) == ["client.chat.completions.create"]
+    assert engine._short_result('GET /x -> 404 {') == "GET /x -> 404" and engine._short_result("{") == "no clear output"

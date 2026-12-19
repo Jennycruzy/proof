@@ -23,6 +23,7 @@ EXEC_TIMEOUT = 25
 RACE_DEADLINE = 40          # seconds from the start of a race until it stops waiting
 QUORUM = 2
 MAX_TOKENS = 2500
+WRITER_EFFORT = "none"     # a runner writes its script straight away; thinking first used up MAX_TOKENS on half the replies
 # A NO whose evidence is an access or sign-in refusal is about the key, not the feature: it never counts as NO.
 AUTH_REFUSAL = re.compile(r"(?i)\b401\b|unauthori[sz]ed|authenticat|must have access|access .{0,40}restricted|"
                           r"requires? (a )?(token|login|authentication)|personal access token|not included in|"
@@ -205,11 +206,22 @@ class FireworksModel:
         self.client = client or get_client()
         self.key = key or os.environ.get("FIREWORKS_API_KEY", "")
 
-    async def stream(self, msgs, temperature, on_progress=None):
+    async def write(self, msgs, temperature, on_progress=None):
+        """A runner's script, written without a thinking phase. A routed model that refuses the setting is asked again without it."""
+        try:
+            return await self.stream(msgs, temperature, on_progress, effort=WRITER_EFFORT)
+        except ModelError as e:
+            if e.status != 400:
+                raise
+            return await self.stream(msgs, temperature, on_progress)
+
+    async def stream(self, msgs, temperature, on_progress=None, effort=None):
         if not self.key:
             raise ModelError("No key for the model service", None, account=True)
         body = {"model": "auto", "messages": msgs, "temperature": temperature, "max_tokens": MAX_TOKENS,
                 "stream": True, "stream_options": {"include_usage": True}}
+        if effort:
+            body["reasoning_effort"] = effort
         text, model, toks, first, finish, last_emit = "", None, 0, None, None, 0.0
         t = time.time()
         try:
@@ -330,11 +342,12 @@ class Race:
     async def _ev(self, kind, **kw):
         await self.emit({"type": kind, "t": self.now(), **kw})
 
-    async def _call_model(self, li, msgs, temperature, progress):
+    async def _call_model(self, li, msgs, temperature, progress, writer=False):
         """One model call with the one allowed retry after a rate limit."""
+        ask = getattr(self.model, "write", self.model.stream) if writer else self.model.stream
         for attempt in (0, 1):
             try:
-                return await self.model.stream(msgs, temperature, progress)
+                return await ask(msgs, temperature, progress)
             except ModelError as e:
                 if e.status == 429 and not e.account and attempt == 0:
                     await self._ev("lane_error", lane=li, reason="Rate limited, retrying", retrying=True)
@@ -363,7 +376,7 @@ class Race:
             async def progress(tokens, li=li):
                 await self._ev("gen_progress", lane=li, tokens=tokens)
 
-            rep = await self._call_model(li, msgs, 0.2 + 0.15 * li, progress)
+            rep = await self._call_model(li, msgs, 0.2 + 0.15 * li, progress, writer=True)
             code = code_of(rep.text)
             self._tried_code(li, code, "cut off before it finished" if rep.finish == "length" else None)
             slow += 0.5 + rep.tokens / SLOW_TPS
@@ -393,7 +406,10 @@ class Race:
             bare_no = v == "NO" and bare_missing_path(evidence, out)
             if bare_no:  # a 404 on a path it chose is not evidence the feature is missing
                 v = None
-            self._tried_run(li, out, rc, v, evidence, bare=bare_no, relay=relay_refused, auth=auth_no)
+            broken = v == "NO" and server_fault(evidence)
+            if broken:  # the server failed; that does not show what the API supports
+                v = None
+            self._tried_run(li, out, rc, v, evidence, bare=bare_no, relay=relay_refused, auth=auth_no, broken=broken)
             await self._ev("run_done", lane=li, attempt=attempt, secs=round(es, 2), rc=rc,
                            verdict=v, evidence=evidence, out=out[-1500:])
             if v and not self.done.is_set():
@@ -417,7 +433,8 @@ class Race:
                               "another documented endpoint, other parameters or another library. Print YES if it "
                               "turns out to work. Output only the full code."}]
                     continue
-                self._tried_result(li, "sent back by the reviewer: " + re.sub(r"^\W*(?:SCRIPT_BUG|UNFAITHFUL)\W*", "", rv.text.strip()))
+                said = re.sub(r"^\W*(?:SCRIPT_BUG|UNFAITHFUL)\W*", "", rv.text.strip())
+                self._tried_result(li, "sent back by the reviewer: " + (said or "it did not prove the question"))
                 msgs += [{"role": "assistant", "content": rep.text},
                          {"role": "user", "content": "A reviewer rejected this: " + rv.text[:400] +
                           "\nRewrite the script so it proves the question exactly as asked. Output only the full code."}]
@@ -431,7 +448,11 @@ class Race:
                    "A 404 on a path you chose does not show the feature is missing; use the documented endpoint, or "
                    "look for the feature on a related resource that does exist, and print NO only with behaviour you "
                    "measured on a call that succeeded or an error that names the feature.\n"
-                   if bare_no else "")
+                   if bare_no else
+                   "An internal server error (HTTP 5xx) does not show the feature is missing. Try the documented form "
+                   "of the request once more; print NO only if the API answers with an error that names the feature, "
+                   "or with behaviour you measured on a call that succeeded.\n"
+                   if broken else "")
             if OFF_ROUTE.search(out or ""):
                 why += ("The sandbox reaches the internet only through the relay. Every URL must start with the exact "
                         "relay base URL from the facts (including its vendor prefix), and any library must be pointed "
@@ -551,13 +572,15 @@ class Race:
         e = self.tried.setdefault(li, {"lane": li, "calls": [], "result": "writing a script"})
         e["result"] = _short_result(result)
 
-    def _tried_run(self, li, out, rc, v, evidence, bare=False, relay=False, auth=False):
+    def _tried_run(self, li, out, rc, v, evidence, bare=False, relay=False, auth=False, broken=False):
         if v == "YES":
             res = "works"
         elif v in ("NO", "BLOCKED"):
             res = evidence or v
         elif bare:
             res = "sent back: " + (evidence or "404 on a path it chose")
+        elif broken:
+            res = "sent back: the server failed (" + (evidence or "HTTP 5xx") + ")"
         elif relay:
             res = "sent back: our relay refused a call"
         elif auth:
@@ -600,8 +623,18 @@ def bare_missing_path(evidence, out):
     return not (MEASURED.search(said) or MEASURED.search(findings))
 
 
+SERVER_FAULT = re.compile(r"(?i)\binternal[ _](?:server[ _])?error\b|\bserver_error\b|\bbad gateway\b|\bservice unavailable\b|"
+                          r"\bgateway time-?out\b|\b(?:http|status|code)\b[^\w\n]{0,4}(?:code\W{0,3})?5\d\d\b")
+
+
+def server_fault(evidence):
+    """True when a NO rests on the server failing (HTTP 5xx) and names no measured behaviour."""
+    return bool(SERVER_FAULT.search(evidence or "")) and not MEASURED.search(evidence or "")
+
+
 def _short_result(text):
-    return re.sub(r"\s+", " ", redact(str(text or ""))).strip()[:140]
+    s = re.sub(r"\s+", " ", redact(str(text or ""))).strip()
+    return (re.sub(r"[\s{\[(:,]+$", "", s) or "no clear output")[:140]
 
 
 def _crash_summary(out):
@@ -623,7 +656,7 @@ def _normal_path(raw, relay_bases):
     bases = sorted([str(b).rstrip("/") for b in (relay_bases or []) if b], key=len, reverse=True)
     for base in bases:
         if s == base:
-            return ""
+            return "/graphql" if base.endswith("graphql") else ""
         if s.startswith(base + "/"):
             s = s[len(base):]
             break
@@ -669,7 +702,7 @@ _LOCAL_METHODS = {"json", "text", "content", "raise_for_status", "close", "read"
                   "strip", "split", "rsplit", "join", "format", "append", "extend", "add", "update",
                   "items", "keys", "values", "get", "pop", "setdefault", "startswith", "endswith",
                   "lower", "upper", "replace", "exists", "is_file", "is_dir", "read_text", "write_text",
-                  "run", "sleep", "now", "isoformat", "copy", "clear", "sort", "remove", "index",
+                  "group", "groups", "run", "sleep", "now", "isoformat", "copy", "clear", "sort", "remove", "index",
                   "count", "find", "search", "match", "findall", "sub", "loads", "dumps", "load", "dump",
                   "print", "len", "str", "int", "float", "bool", "list", "dict", "set", "tuple", "open"}
 
@@ -686,6 +719,8 @@ def calls_made(code, relay_bases):
         if not path:
             continue
         before = code[max(0, m.start() - 260):m.start()]
+        if re.search(r"(?i)\b\w*base\w*\s*=\s*$", before) and path != "/graphql":
+            continue  # an address given to a library, not a call
         after = code[m.end():m.end() + 160]
         method = ""
         mm = re.search(r"\.(get|post|put|patch|delete|head|options)\s*\(\s*$", before, re.I)
@@ -709,13 +744,13 @@ def calls_made(code, relay_bases):
                 if mm:
                     method = mm.group(1).upper()
         if not method:
-            method = "GET"
+            method = "POST" if path == "/graphql" else "GET"
         found.append(f"{method} {path}")
     for m in re.finditer(r"(?<![\w.])([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+)\s*\(", code):
         chain = m.group(1)
         parts = chain.split(".")
         if (parts[0] in _SKIP_ROOTS or parts[-1] in _LOCAL_METHODS or parts[-1].lower() in _HTTP_VERBS
-                or parts[-1] == "request" or parts[-1][:1].isupper()):
+                or parts[-1] == "request" or parts[1:] == ["stream"] or parts[-1][:1].isupper()):
             continue
         found.append(chain)
     return sorted({redact(x) for x in found if x})

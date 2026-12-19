@@ -438,13 +438,16 @@ class Race:
                        and not asked_path_missing(self.q, code, evidence, self._relay_bases()))
             if bare_no:  # a 404 on a path it chose is not evidence the feature is missing
                 v = None
+            vague = v == "NO" and vague_refusal(self.v.get("vague_refusal"), evidence, out)
+            if vague:  # an error that names nothing does not show which part of the request was refused
+                v = None
             broken = v == "NO" and server_fault(evidence)
             if broken:  # the server failed; that does not show what the API supports
                 v = None
             shared = v == "NO" and counter_moved(evidence)
             if shared:  # every runner uses the same key, so another one may have moved the counter
                 v = None
-            self._tried_run(li, out, rc, v, evidence, bare=bare_no, relay=relay_refused, auth=auth_no, broken=broken, shared=shared)
+            self._tried_run(li, out, rc, v, evidence, bare=bare_no, relay=relay_refused, auth=auth_no, broken=broken, shared=shared, vague=vague)
             await self._ev("run_done", lane=li, attempt=attempt, secs=round(es, 2), rc=rc,
                            verdict=v, evidence=evidence, out=out[-1500:])
             if v and not self.done.is_set():
@@ -491,6 +494,7 @@ class Race:
                    "look for the feature on a related resource that does exist, and print NO only with behaviour you "
                    "measured on a call that succeeded or an error that names the feature.\n"
                    if bare_no else
+                   self.v["vague_refusal_hint"] + "\n" if vague else
                    "An internal server error (HTTP 5xx) does not show the feature is missing. Try the documented form "
                    "of the request once more; print NO only if the API answers with an error that names the feature, "
                    "or with behaviour you measured on a call that succeeded.\n"
@@ -613,7 +617,7 @@ class Race:
 
     def _tried_code(self, li, code, result=None):
         e = self.tried.setdefault(li, {"lane": li, "calls": [], "result": "writing a script"})
-        e["calls"] = calls_made(code, self._relay_bases())
+        e["calls"] = [re.sub(r"%[ds]|\{\}", "{…}", c) for c in calls_made(code, self._relay_bases())]
         if result is not None:
             e["result"] = _short_result(result)
 
@@ -621,13 +625,15 @@ class Race:
         e = self.tried.setdefault(li, {"lane": li, "calls": [], "result": "writing a script"})
         e["result"] = _short_result(result)
 
-    def _tried_run(self, li, out, rc, v, evidence, bare=False, relay=False, auth=False, broken=False, shared=False):
+    def _tried_run(self, li, out, rc, v, evidence, bare=False, relay=False, auth=False, broken=False, shared=False, vague=False):
         if v == "YES":
             res = "works"
         elif v in ("NO", "BLOCKED"):
             res = evidence or v
         elif bare:
             res = "sent back: " + (evidence or "404 on a path it chose")
+        elif vague:
+            res = "sent back: the error did not name a cause"
         elif broken:
             res = "sent back: the server failed (" + (evidence or "HTTP 5xx") + ")"
         elif shared:
@@ -704,6 +710,21 @@ def asked_path_missing(question, code, evidence, relay_bases):
     return any(m == p or m.endswith(p) for m in made for p in asked)
 
 
+NAMED_CAUSE = re.compile(r"(?i)\bmust (?:be|have|not|contain)\b|\b(?:not|isn't|aren't) (?:currently )?(?:supported|permitted|allowed|available)\b|"
+                         r"\bunsupported\b|\bunrecogni[sz]ed\b|\bonly supports?\b|\bunknown (?:field|parameter|argument)\b")
+
+
+def vague_refusal(words, evidence, out):
+    """True when a NO rests on the vendor's catch-all error and the server never named a cause.
+
+    The runner's own reading of it ("rejects parameter n") is not the server's, so only wording that states a
+    rule counts, in the evidence or in what the script printed."""
+    if not words or words.lower() not in (evidence or "").lower() + "\n" + (out or "").lower():
+        return False
+    said = (evidence or "") + "\n" + (out or "")
+    return not (NAMED_CAUSE.search(said) or MEASURED.search(evidence or ""))
+
+
 SERVER_FAULT = re.compile(r"(?i)\binternal[ _](?:server[ _])?error\b|\bserver_error\b|\bbad gateway\b|\bservice unavailable\b|"
                           r"\bgateway time-?out\b|\b(?:http|status|code)\b[^\w\n]{0,4}(?:code\W{0,3})?5\d\d\b")
 
@@ -715,7 +736,11 @@ def server_fault(evidence):
 
 def _short_result(text):
     s = re.sub(r"\s+", " ", redact(str(text or ""))).strip()
-    return (re.sub(r"[\s{\[(:,]+$", "", s) or "no clear output")[:140]
+    s = re.sub(r"[\s{\[(:,]+$", "", s) or "no clear output"
+    if len(s) <= 140:
+        return s
+    cut = s[:139]
+    return (cut[:cut.rfind(" ")] if " " in cut[90:] else cut).rstrip(" ,;:({[") + "…"
 
 
 def _crash_summary(out):

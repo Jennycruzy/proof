@@ -74,7 +74,7 @@ function row(a) {
     <div><span class="cell-l">Known answer</span><span class="chip ${k[0]}">${k[1]}</span></div>
     <div class="q">${esc(a.question)}<small>${esc(a.note || "")}</small></div>
     <div class="src"><span class="cell-l">Source</span>${src}${also ? `<small>${also}</small>` : ""}${docs}</div>
-    <div class="go"><span class="cell-l">Race</span>${r ? `<span class="chip ${r[0]}">${r[1]}</span><br><a href="/p/${esc(a.race.id)}">Open the race</a>` : `<span class="src">not raced</span>`}</div>
+    <div class="go"><span class="cell-l">Race</span>${r ? `<span class="chip ${r[0]}">${r[1]}</span>${a.race.id ? `<br><a href="/p/${esc(a.race.id)}">Open the race</a>` : ""}` : `<span class="src">not raced</span>`}</div>
   </li>`;
 }
 fetch("/api/answers").then(r => r.json()).then(d => {

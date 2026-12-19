@@ -80,9 +80,9 @@ Real questions from GitHub issues about the listed APIs are raced and scored aga
 | GitHub API | 22 | 22 | 19 | 0 | 1 | 0 | 2 | 5.5 | 16 | 0 |
 | all | 67 | 67 | 45 | 0 | 2 | 2 | 20 | 4.78 | 40 | 1 |
 
-45 of 45 scored answers right, 0 wrong. 67 real questions raced; 20 have no public source to check against, so they are shown but not scored.
+47 questions could be scored: 45 right, 0 wrong, 2 no verdict. 67 real questions raced; 20 have no public source to check against, so they are shown but not scored.
 
-The key marks a question "blocked" when the API refuses the key or plan the checks run on, so "Not on this key" is right there; "unclear" is shown but never scored. "Within 8 s" counts right answers that arrived within eight seconds; "slow within 8 s" the same at 100 tokens a second.
+The key marks a question "blocked" when the API refuses the key or plan the checks run on, so "Not on this key" is right there and is counted under "right" too; "unclear" is shown but never scored. "Within 8 s" counts right answers that arrived within eight seconds; "slow within 8 s" the same at 100 tokens a second.
 
 ## One plain call, against a race
 
@@ -128,19 +128,19 @@ Each row is something PROOF's own code does, with the lines that do it.
 
 | What PROOF uses | Where | What it does |
 |---|---|---|
-| Model `auto`, the router, on every call | [engine.py:248](engine.py#L248) | Runners and reviewers both go through `FireworksModel.stream`, which always sends `"model": "auto"`; the reviewer call is [engine.py:453](engine.py#L453). |
+| Model `auto`, the router, on every call | [engine.py:248](engine.py#L248) | Runners and reviewers both go through `FireworksModel.stream`, which always sends `"model": "auto"`; the reviewer call is [engine.py:456](engine.py#L456). |
 | Streamed replies | [engine.py:232-283](engine.py#L232-L283) | `"stream": true`; the reply is read as it arrives. |
 | Live token counts | [engine.py:281-283](engine.py#L281-L283), [engine.py:405-406](engine.py#L405-L406), [web/race.js:130-133](web/race.js#L130-L133) | The count goes out as `gen_progress` events and shows on the row. |
 | `stream_options` with `include_usage` | [engine.py:249](engine.py#L249), [engine.py:270-271](engine.py#L270-L271) | The final chunk's `completion_tokens` replaces the estimate, so the count is exact. |
 | The routed model id, per runner | [engine.py:269](engine.py#L269), [engine.py:414-416](engine.py#L414-L416), [web/race.js:139-141](web/race.js#L139-L141) | Each chunk's `model` is kept and shown on the row; the router may choose differently per call. |
 | Tokens a second, per runner | [engine.py:415](engine.py#L415), [web/race.js:142-146](web/race.js#L142-L146) | Tokens over the time from first token to end, per row, with the peak of the race. |
 | Reasoning text kept apart | [engine.py:275-280](engine.py#L275-L280) | `reasoning_content` counts as the first token for timing but is not part of the script. |
-| Parallel calls | [engine.py:565](engine.py#L565), [engine.py:453](engine.py#L453), [app.py:17](app.py#L17) | Six runner calls start together, each runner then makes a reviewer call, and up to three races run at once. |
+| Parallel calls | [engine.py:569](engine.py#L569), [engine.py:456](engine.py#L456), [app.py:17](app.py#L17) | Six runner calls start together, each runner then makes a reviewer call, and up to three races run at once. |
 | `finish_reason` of `length` | [engine.py:273](engine.py#L273), [engine.py:417-421](engine.py#L417-L421) | A reply cut off at the limit is not run; the runner writes a shorter one. |
 | One retry after a rate limit | [engine.py:257-261](engine.py#L257-L261), [engine.py:372-384](engine.py#L372-L384) | A 429 with `Retry-After` is waited out (at most eight seconds) and tried once more. |
-| Plan and allowance errors pause the site | [engine.py:211-224](engine.py#L211-L224), [engine.py:521-525](engine.py#L521-L525), [engine.py:572-573](engine.py#L572-L573), [app.py:257-258](app.py#L257-L258) | A 401, 402, plan-related 403 or allowance-related 429 stops the race and pauses live races; answered races still replay. |
+| Plan and allowance errors pause the site | [engine.py:211-224](engine.py#L211-L224), [engine.py:525-529](engine.py#L525-L529), [engine.py:576-577](engine.py#L576-L577), [app.py:257-258](app.py#L257-L258) | A 401, 402, plan-related 403 or allowance-related 429 stops the race and pauses live races; answered races still replay. |
 | One race tests the service after a pause | [app.py:38-68](app.py#L38-L68) | After 15 minutes one race goes through; if it reaches the model service, the pause ends. |
-| OpenAI- and Anthropic-compatible endpoints the runners exercise | [vendors/fireworks.toml:7](vendors/fireworks.toml#L7), [vendors/fireworks.toml:64](vendors/fireworks.toml#L64), [vendors/fireworks.toml:68](vendors/fireworks.toml#L68) | Runners reach the OpenAI SDK, LiteLLM, ChatFireworks and the Anthropic SDK through the relay, which passes `chat/completions`, `completions`, `responses`, `messages`, `embeddings`, `rerank` and `models`, and reading one completion or response back by its id. |
+| OpenAI- and Anthropic-compatible endpoints the runners exercise | [vendors/fireworks.toml:9](vendors/fireworks.toml#L9), [vendors/fireworks.toml:66](vendors/fireworks.toml#L66), [vendors/fireworks.toml:70](vendors/fireworks.toml#L70) | Runners reach the OpenAI SDK, LiteLLM, ChatFireworks and the Anthropic SDK through the relay, which passes `chat/completions`, `completions`, `responses`, `messages`, `embeddings`, `rerank` and `models`, and reading one completion or response back by its id. |
 | The same router for the plain-call comparison | [scripts/baseline.py:31](scripts/baseline.py#L31) | The comparison asks the same `stream` once per question. |
 | Held-back replies for the slow-runner check | [scripts/slow_check.py:16-23](scripts/slow_check.py#L16-L23) | A subclass waits until each reply could have streamed at a set speed. |
 

@@ -239,8 +239,8 @@ def markdown(stats):
     out = ["| " + " | ".join(rows[0]) + " |", "|" + "|".join(["---"] + ["---:"] * (len(rows[0]) - 1)) + "|"]
     out += ["| " + " | ".join(str(c) for c in r) + " |" for r in rows[1:]]
     t = stats["total"]
-    scored = t["right"] + t["wrong"]
-    out += ["", f"{t['right']} of {scored} scored answers right, {t['wrong']} wrong. {t['questions']} real questions raced; "
+    scored = t["right"] + t["wrong"] + t["no_verdict"]
+    out += ["", f"{scored} questions could be scored: {t['right']} right, {t['wrong']} wrong, {t['no_verdict']} no verdict. {t['questions']} real questions raced; "
             f"{t['not_scored']} have no public source to check against, so they are shown but not scored."]
     return "\n".join(out)
 

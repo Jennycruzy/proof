@@ -116,7 +116,7 @@ def test_markdown_comes_from_the_statistics():
     lines = md.splitlines()
     assert lines[0].startswith("| API | questions") and lines[1].startswith("|---")
     assert any(l.startswith("| fireworks | 5 | 3 | 2 | 0 |") for l in lines)
-    assert lines[-1].startswith("2 of 2 scored answers right, 0 wrong. 7 real questions raced; 1 have no public source")
+    assert lines[-1].startswith("2 questions could be scored: 2 right, 0 wrong, 0 no verdict. 7 real questions raced; 1 have no public source")
 
 
 def test_markdown_flag_prints_the_table(tmp_path, capsys):

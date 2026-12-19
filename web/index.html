@@ -116,6 +116,7 @@ h2{font:900 clamp(38px,4.4vw,64px)/.95 var(--display);font-stretch:68%;text-tran
 .chip.yes{color:#7FE0A8}.chip.no{color:#FF9B85}.chip.blocked{color:var(--yellow)}.chip.unsure{color:var(--on-field-2);border-style:dashed}
 .aq{font-weight:600}
 .aq small{display:block;font:12px var(--mono);color:var(--on-field-2);font-weight:400;margin-top:2px}
+.aq{min-width:0;overflow-wrap:anywhere}
 .at{font:600 15px var(--mono);font-variant-numeric:tabular-nums;text-align:right}
 .at small{display:block;font:11.5px var(--mono);color:var(--on-field-2);font-weight:400}
 .empty{color:var(--on-field);font:14px var(--mono);padding:20px 0}
@@ -368,10 +369,10 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     const t = st && st.measured && st.total;
     if (!t) return;
     Object.assign(names, st.names || {});
-    const scored = t.right + t.wrong;
+    const scored = t.right + t.wrong + t.no_verdict;
     document.getElementById("resTitle").textContent = `${num(t.wrong)} wrong answers on the ${num(scored)} questions that could be scored.`;
-    document.getElementById("resLede").textContent = `${num(t.right)} of ${num(scored)} scored answers right, and every answer comes with code that has already run against the live API. ${num(t.questions)} real questions raced; ${num(t.not_scored)} have no public source to check against, so they are shown but not scored.`
-      + (t.no_verdict ? ` ${num(t.no_verdict)} ended with no verdict: PROOF claimed nothing there, and the table shows it.` : "")
+    document.getElementById("resLede").textContent = `${num(t.right)} of ${num(scored)} right, and every answer comes with code that has already run against the live API. ${num(t.questions)} real questions raced; ${num(t.not_scored)} have no public source to check against, so they are shown but not scored.`
+      + (t.no_verdict ? ` The other ${num(t.no_verdict)} ended with no verdict: PROOF claimed nothing there.` : "")
       + (t.not_run ? ` ${num(t.not_run)} have not been run yet.` : "");
     const key = !!t.blocked, cols = key ? 5 : 4;
     const rows = Object.entries(st.vendors).map(([id, v]) => `

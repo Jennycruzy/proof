@@ -478,8 +478,11 @@ def answers():
         return {"meaning": {}, "method": None, "vendors": {}, "answers": []}
     shown = {k: v["name"] for k, v in engine.VENDORS.items() if v["listed"]}   # an API that is not listed stays out
     logs = sorted(p.name for p in HANDCALLS.glob("*.txt")) if HANDCALLS.is_dir() else []
-    latest = {}
+    latest, unsure = {}, {}
     with db() as con:
+        # a race without a verdict has no page to open, but the key still says it was raced
+        for r in con.execute("select vendor,question,seconds from proofs where hidden=1 and verdict='UNSURE' and origin='bench' order by created"):
+            unsure[store.qkey(r["vendor"], r["question"])] = {"id": None, "verdict": "UNSURE", "seconds": r["seconds"]}
         for r in con.execute("select id,vendor,question,verdict,seconds from proofs where hidden=0 and origin='bench' order by created"):
             latest[store.qkey(r["vendor"], r["question"])] = {"id": r["id"], "verdict": r["verdict"], "seconds": r["seconds"]}
     out = []
@@ -490,7 +493,8 @@ def answers():
                     "source": a.get("source"), "note": a.get("note"), "also": a.get("also") or [],
                     "docs_answer": a.get("docs_answer"), "question_origin": a.get("question_origin"),
                     "logs": [n for n in logs if n.startswith(str(a.get("id")) + "-")],
-                    "race": latest.get(store.qkey(a.get("vendor"), a.get("question")))})
+                    "race": latest.get(store.qkey(a.get("vendor"), a.get("question")))
+                    or unsure.get(store.qkey(a.get("vendor"), a.get("question")))})
     return {"meaning": doc.get("meaning", {}), "method": doc.get("method"), "vendors": shown, "answers": out}
 
 

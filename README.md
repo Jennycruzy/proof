@@ -4,6 +4,18 @@ Before you build on an API, find out if it can.
 
 **Live: https://proof.38.49.219.205.sslip.io**
 
+## Judges: check it yourself
+
+No account, no key, nothing to install.
+
+| Claim | Check it here | What you should see |
+|---|---|---|
+| It answers a new question in seconds | [Ask your own](https://proof.38.49.219.205.sslip.io/app) about the GitHub or Fireworks API | A race, then a verdict with the code that ran; usually about five seconds |
+| A **Proven** answer is real | [This proof](https://proof.38.49.219.205.sslip.io/p/1c21ae606f27), then<br>`curl -s https://api.github.com/repos/cli/cli/pulls/1/files` | GitHub itself returns the same file, `command/pr.go`, with 82 lines added and 0 removed |
+| A **Not supported** answer is real | [This proof](https://proof.38.49.219.205.sslip.io/p/b9b5cc8fe651), then<br>`curl -s "https://api.github.com/search/repositories?q=cli&per_page=100&page=11"` | GitHub itself refuses to go past the first 1,000 search results |
+| 47 scored test questions: 45 right, 0 wrong, 2 no verdict | [The answer key](https://proof.38.49.219.205.sslip.io/answers) | Every test question, its known answer, the source and the race that answered it |
+| It runs on Fireworks Nexus | [The Nexus table](#how-proof-uses-fireworks-nexus), or any live race | The model and its tokens a second on every runner's row |
+
 ![The landing page: a recorded race with six runners, the model and tokens a second on every row, and the peak speed](docs/landing.png)
 
 You are about to build on an API and need to know whether it can really do X. Ask PROOF in plain words: six runners write real code and run it on the live API at once, a reviewer checks every result, and when two agree you get code that already ran, or a clear no and what was tried. Usually in about five seconds.
@@ -132,6 +144,15 @@ Each row is something PROOF's own code does, with the lines that do it.
 | The same router for the plain-call comparison | [scripts/baseline.py:31](scripts/baseline.py#L31) | The comparison asks the same `stream` once per question. |
 | Held-back replies for the slow-runner check | [scripts/slow_check.py:16-23](scripts/slow_check.py#L16-L23) | A subclass waits until each reply could have streamed at a set speed. |
 
+### Nexus as the coding agent's model
+
+PROOF was written with an AI coding agent, Claude Code, directed and checked by its one builder. Two pieces of it were built with the agent connected to Nexus (`model: "auto"`):
+
+| Piece | Agent turns | Time | Tokens written |
+|---|---|---|---|
+| A "no" needs measured behaviour, and every answer lists what each runner tried (`engine.py`) | 38 | 2 min 21 s | 58,110 |
+| The measured waiting time, the landing page, the next steps on each answer and Copy reply | 141 | 11 min 1 s | 124,012 |
+
 ## What keeps strangers' questions safe
 
 The code PROOF runs comes from a stranger's question, so it is treated as hostile.
@@ -208,6 +229,12 @@ The relay refuses every call the file does not allow; every key is documented at
 
 `scripts/rerace.py` races the chosen questions again, up to `PROOF_NIGHTLY_CAP` a night (0 by default), keeps every answer in the question's history, and flags a proven answer that turns into "not supported"; it runs from the systemd timer `proof-rerace.timer`.
 
+## What an answer covers
+
+- **This key, on that day.** A verdict is what the live API did for PROOF's key when the race ran. Each page shows its date, and a refusal about the key or plan is stamped **Not on this key**, never **Not supported**.
+- **Reading, not changing.** Runners make model calls on Fireworks and read public data on GitHub. The relay refuses calls that would create, change or delete anything.
+- **Two runners have to agree.** When they do not, the page says "No verdict yet" and gives the closest script.
+
 ## Run it yourself
 
 PROOF runs on one Linux machine as root (the sandbox needs it) with Python 3.12, systemd and iptables.
@@ -223,6 +250,10 @@ Put the keys in an environment file the units read (`FIREWORKS_API_KEY`, `GITHUB
 Settings: `PROOF_DAILY_RACES`, `PROOF_PER_IP_HOUR`, `PROOF_MAX_LIVE`, `PROOF_MAX_WAITING`, `PROOF_NIGHTLY_CAP`, and `PROOF_GUARD_URL` (a local service the hostile tests check keeps answering).
 
 Owner commands for stored races: `python manage.py hide <id>`, `unhide`, `curate`, `uncurate`, `list [curated|visitor|hidden]`.
+
+## What was built during the buildathon
+
+All of it: the race engine, the sandbox, the key relay, the pages, the answer key and the tests. The first commit is from 17 December 2026. PROOF stands on open libraries listed in `requirements.txt` and `requirements-sandbox.txt`, among them FastAPI, httpx, PyGithub and the OpenAI and Anthropic SDKs.
 
 ## Tests
 

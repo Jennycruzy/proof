@@ -1,0 +1,6 @@
+[Unit]
+Description=PROOF health check
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /root/proof/deploy/watch.sh

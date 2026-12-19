@@ -261,12 +261,15 @@ async def relay(vendor: str, request: Request, path: str = ""):
         why = _graphql_reason(body)
         if why:
             return _refused(key, 403, why)
-    url = base + ("/" + clean if clean else "")
+    url = httpx.URL(base + ("/" + clean if clean else ""))
+    query = request.scope.get("query_string", b"")
+    if query:  # passed on as written: a parameter may be repeated (expand[]=a&expand[]=b), and every one counts
+        url = url.copy_with(query=query)
     headers = {k: v for k, v in request.headers.items() if k.lower() not in DROP_REQ}
     headers["accept-encoding"] = "identity"
     headers.update(auth())
     try:
-        req = client.build_request(request.method, url, params=request.query_params, headers=headers,
+        req = client.build_request(request.method, url, headers=headers,
                                    content=body or None)
         up = await client.send(req, stream=True)
     except httpx.TimeoutException:

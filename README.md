@@ -37,7 +37,7 @@ On a phone the same page is a single column:
 | Stamp | What it means | What backs it |
 |---|---|---|
 | **Proven** | The capability exists as asked. | Two runners made real calls, asserted on the real response, and a reviewer accepted each as proof of the question as asked (the library or feature it names, a real call, assertions on the response). |
-| **Not supported** | The API itself says it cannot do this. | Two runners got the same refusal or measured the same behaviour, and a reviewer decided the platform was the cause, not the script. A bare 400 that names no feature is never enough. |
+| **Not supported** | The API itself says it cannot do this. | Two runners got the same refusal or measured the same behaviour, and a reviewer decided the platform was the cause, not the script. A bare 400 that names no feature, or a 404 on a path the script chose, is never enough; two near-identical scripts count as one vote. |
 | **Not on this key** | The API refused this key or plan. The feature may exist on other plans. | The server's own words, two runners that agree, and a reviewer who checked the call was the right one. |
 | **No verdict** | Two runners did not agree within 40 seconds, or they split. | Nothing. The page says what each runner found and claims no answer. A race that could not run at all is reported as such and not stored. |
 

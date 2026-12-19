@@ -39,6 +39,10 @@ class FakeSandbox:
                 return {"out": "VERDICT: BLOCKED - Your plan includes chat completions. This endpoint is not included.", "rc": 0, "s": 0.2}
             if "# bare400" in code:
                 return {"out": "VERDICT: NO - HTTP 400 Invalid request", "rc": 0, "s": 0.2}
+            if "# limit" in code:
+                return {"out": "VERDICT: NO - 422 Only the first 1000 search results are available", "rc": 0, "s": 0.2}
+            if "# capped" in code:
+                return {"out": "VERDICT: NO - page size capped at 100, returned 100 items", "rc": 0, "s": 0.2}
             return {"out": "Traceback (most recent call last):\nKeyError", "rc": 1, "s": 0.1}
         except asyncio.CancelledError:
             self.cancelled += 1
@@ -138,7 +142,7 @@ async def test_two_agreeing_runners_give_a_verdict():
 
 async def test_split_verdict_is_unsure_and_carries_the_tally():
     def writer(lane, m):
-        return code_block("yes" if lane == 0 else "no" if lane == 1 else "crash")
+        return code_block("yes" if lane == 0 else "capped" if lane == 1 else "crash")
 
     final, events, _ = await race(FakeModel(writer))
     assert final["verdict"] == "UNSURE"
@@ -395,7 +399,14 @@ async def test_the_no_reviewer_is_told_a_bare_400_is_a_script_bug():
 
 
 async def test_a_no_with_a_bare_400_passes_only_when_the_reviewer_finds_it_genuine():
-    model = FakeModel(lambda lane, m: code_block("bare400"),
+    def writer(lane, m):
+        if lane == 0:
+            return "```python\n# bare400\nrequests.get('http://127.0.0.1:8781/fireworks/inference/v1/models')\n```"
+        if lane == 1:
+            return "```python\n# bare400\nhttpx.get('http://127.0.0.1:8781/fireworks/inference/v1/models/auto')\n```"
+        return code_block("crash")
+
+    model = FakeModel(writer,
                       reviewer=lambda m: "GENUINE\nthe script also tried a second shape and it failed the same way")
     final, _, _ = await race(model)
     assert final["verdict"] == "NO"
@@ -433,3 +444,110 @@ async def test_a_script_that_misses_the_relay_route_is_told_how_to_reach_out():
     final, events, _ = await race(model, sandbox=OffRoute())
     assert final["verdict"] == "UNSURE"
     assert any("only through the relay" in p[-1]["content"] for p in model.prompts)
+
+
+# ---- a NO needs real evidence, and agreeing runners must be really different
+
+def test_bare_missing_path_is_true_only_for_a_lone_404_or_not_found():
+    assert engine.bare_missing_path("404 Not Found", "HTTP 404 Not Found")
+    assert engine.bare_missing_path("404 Model not found", 'GET /models/x -> 404 {"message": "Not Found"}')
+    assert engine.bare_missing_path("endpoint does not exist", "404 page not found")
+
+
+def test_bare_missing_path_is_false_when_a_measured_behaviour_is_shown():
+    assert not engine.bare_missing_path("the response has no usage field", "200 OK {'choices': []}")
+    assert not engine.bare_missing_path("422 Only the first 1000 search results are available", "status 422")
+    assert not engine.bare_missing_path("page size capped at 100", "returned 100 items, capped")
+    assert not engine.bare_missing_path("the parameter was ignored", "returned 1000 items, ignored per_page")
+    # a 404 probe plus a real measurement is still a measurement
+    assert not engine.bare_missing_path("404 on /x", "200 OK response lacks field 'usage'")
+
+
+async def test_two_runners_guessing_the_same_404_path_give_no_verdict():
+    model = FakeModel(lambda lane, m: code_block("no"))
+    final, events, _ = await race(model)
+    assert final["verdict"] == "UNSURE" and final["tally"] == {"yes": 0, "no": 0, "blocked": 0}
+    assert not kinds(events, "review_start")
+    shown = [p[-1]["content"] for p in model.prompts if len(p) > 2]
+    assert shown and any("404 on a path you chose" in x and "documented endpoint" in x
+                         and "behaviour you measured" in x for x in shown)
+
+
+async def test_a_422_that_names_a_limit_still_gives_no():
+    def writer(lane, m):
+        if lane == 0:
+            return "```python\n# limit\nrequests.get('http://127.0.0.1:8781/fireworks/inference/v1/models')\n```"
+        if lane == 1:
+            return "```python\n# limit\nhttpx.get('http://127.0.0.1:8781/fireworks/inference/v1/models/auto')\n```"
+        return code_block("crash")
+
+    final, _, _ = await race(FakeModel(writer))
+    assert final["verdict"] == "NO" and final["tally"]["no"] == 2
+    assert "422" in final["evidence"]
+
+
+async def test_a_capped_page_size_still_gives_no():
+    def writer(lane, m):
+        if lane == 0:
+            return "```python\n# capped\nrequests.get('http://127.0.0.1:8781/fireworks/inference/v1/models')\n```"
+        if lane == 1:
+            return "```python\n# capped\nhttpx.get('http://127.0.0.1:8781/fireworks/inference/v1/models/auto')\n```"
+        return code_block("crash")
+
+    final, _, _ = await race(FakeModel(writer))
+    assert final["verdict"] == "NO" and final["tally"]["no"] == 2
+    assert "capped" in final["evidence"]
+
+
+async def test_the_same_script_twice_counts_as_one_no_vote():
+    model = FakeModel(lambda lane, m: code_block("limit"))
+    final, events, _ = await race(model)
+    assert final["verdict"] == "UNSURE" and final["tally"]["no"] == 1
+    assert len(kinds(events, "vote")) == 1
+
+
+async def test_different_parameters_or_libraries_are_really_different_no_votes():
+    def params_writer(lane, m):
+        if lane == 0:
+            return "```python\n# limit\nrequests.get('http://127.0.0.1:8781/fireworks/inference/v1/models?per_page=5')\n```"
+        if lane == 1:
+            return "```python\n# limit\nrequests.get('http://127.0.0.1:8781/fireworks/inference/v1/models?per_page=100')\n```"
+        return code_block("crash")
+
+    final, _, _ = await race(FakeModel(params_writer))
+    assert final["verdict"] == "NO" and final["tally"]["no"] == 2
+
+    def library_writer(lane, m):
+        if lane == 0:
+            return "```python\n# limit\nimport requests\nrequests.get('http://127.0.0.1:8781/fireworks/inference/v1/models')\n```"
+        if lane == 1:
+            return "```python\n# limit\nimport httpx\nhttpx.get('http://127.0.0.1:8781/fireworks/inference/v1/models')\n```"
+        return code_block("crash")
+
+    final, _, _ = await race(FakeModel(library_writer))
+    assert final["verdict"] == "NO" and final["tally"]["no"] == 2
+
+
+# ---- calls_made
+
+def test_calls_made_reads_method_path_without_relay_prefix_or_query():
+    code = 'requests.get("http://127.0.0.1:8781/github/repos/cli/cli/issues?per_page=5#top")\n'
+    assert engine.calls_made(code, ["http://127.0.0.1:8781/github"]) == ["GET /repos/cli/cli/issues"]
+
+
+def test_calls_made_handles_f_string_bases_and_post():
+    code = 'BASE = "http://127.0.0.1:8781/github"\nrequests.post(f"{BASE}/repos/cli/cli/issues?x=1", json={"a": 1})\n'
+    assert engine.calls_made(code, ["http://127.0.0.1:8781/github"]) == ["POST /repos/cli/cli/issues"]
+
+
+def test_calls_made_returns_dotted_sdk_calls_and_never_a_key_or_header():
+    code = ('from openai import OpenAI\n'
+            'client = OpenAI(api_key=os.environ["PROOF_RUN_KEY"], base_url="http://127.0.0.1:8781/fireworks/inference/v1")\n'
+            'client.chat.completions.create(model="auto", messages=msgs)\n'
+            'requests.get("http://127.0.0.1:8781/fireworks/inference/v1/models?token=ghp_' + "a" * 30 + '",\n'
+            '             headers={"Authorization": "Bearer ghp_' + "b" * 30 + '"})\n')
+    calls = engine.calls_made(code, ["http://127.0.0.1:8781/fireworks/inference/v1"])
+    assert "client.chat.completions.create" in calls
+    assert not any("ghp_" in c or "Authorization" in c or "Bearer" in c for c in calls)
+    assert calls == sorted(calls)
+

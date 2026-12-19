@@ -18,6 +18,9 @@ h1 .hl{background:var(--yellow);color:var(--ink);padding:0 .08em;box-decoration-
 .lede{max-width:30em;color:var(--on-field);font-size:clamp(17px,1.35vw,19px);margin:0 0 30px}
 .cta{display:flex;gap:12px;flex-wrap:wrap}
 .hero-note{font:13px/1.55 var(--mono);color:var(--on-field-2);margin:22px 0 0;max-width:36em}
+.waits{font:13px/1.55 var(--mono);color:var(--on-field-2);margin:16px 0 0;max-width:38em}
+.waits a{color:var(--on-field)}
+.waits[hidden]{display:none}
 .cardwrap{transform:rotate(-1.1deg);transform-origin:50% 60%}
 .picker{display:flex;gap:8px;justify-content:flex-end;margin:0 0 12px;flex-wrap:wrap}
 .picker button{border:0;background:transparent;color:var(--on-field-2);font:600 12.5px/1 var(--mono);min-height:44px;padding:0 16px;border-radius:999px;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);transition:background-color .15s var(--ease),color .15s var(--ease)}
@@ -34,6 +37,13 @@ h2{font:900 clamp(38px,4.4vw,64px)/.95 var(--display);font-stretch:68%;text-tran
 
 /* results board */
 .board{border-top:3px double var(--ink);border-bottom:3px double var(--ink)}
+.more{margin:48px 0 0;border-top:1px solid var(--rule)}
+.more summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:10px;min-height:44px;
+  font:900 clamp(22px,2.4vw,30px)/1 var(--display);font-stretch:68%;text-transform:uppercase}
+.more summary::-webkit-details-marker{display:none}
+.more summary::after{content:"↘";font:600 16px/1 var(--mono);transition:transform .2s var(--ease)}
+.more[open] summary::after{transform:rotate(90deg)}
+.more > .sub{margin-top:12px}
 .board-row{display:grid;grid-template-columns:minmax(150px,1.3fr) repeat(var(--cols,4),minmax(0,1fr));gap:20px;align-items:baseline;padding:20px 0;border-bottom:1px solid var(--rule)}
 .board-row:last-child{border-bottom:0}
 .board-row.th{font:800 12px/1.2 var(--display);font-stretch:80%;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:14px 0}
@@ -160,12 +170,13 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 <main>
 <section class="wrap hero">
   <div>
-    <h1 class="rise">Every API question gets a <span class="hl">race.</span></h1>
-    <p class="lede rise" style="animation-delay:.08s">“Can your API do this, in my stack?” Six runners write real code and run it against the live API, all at once. A reviewer checks every result. When two agree you get working code, or an honest no with the server's own words, in seconds.</p>
+    <h1 class="rise">Before you build on an API, <span class="hl">find out if it can.</span></h1>
+    <p class="lede rise" style="animation-delay:.08s">Ask in plain words. Six runners write real code and run it on the live API at the same time. When two agree, you get code that already ran, or a clear no and what was tried. Usually in about five seconds.</p>
     <div class="cta rise" style="animation-delay:.16s">
       <a class="btn btn-red" href="/app">Ask your own question <span class="arrow" aria-hidden="true">→</span></a>
       <a class="btn btn-line" href="#answered">See answered questions</a>
     </div>
+    <p class="waits rise" id="waitsLine" hidden style="animation-delay:.2s"></p>
     <p class="hero-note rise" style="animation-delay:.24s">Runners write on Fireworks Nexus at ultra-fast speed. The slow runner shows the same tokens at an ordinary 100 tokens a second, computed from this race.</p>
   </div>
   <div class="rise" style="animation-delay:.12s">
@@ -184,20 +195,24 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     <div class="board" role="table" aria-label="Benchmark results" id="board"></div>
     <div class="race-bars" id="bars"></div>
     <p class="fine" id="resFine"></p>
-    <div class="sub" id="vsBlock" hidden>
-      <h3>One plain call, against a race</h3>
-      <p class="sum" id="vsSum"></p>
-      <div class="board" role="table" aria-label="One plain call against a PROOF race" id="vsBoard"></div>
-      <ul class="misses" id="vsMisses" aria-label="Questions the plain call got wrong"></ul>
-      <p class="fine" id="vsFine"></p>
-    </div>
-    <div class="sub" id="slowBlock" hidden>
-      <h3>The slow runner, checked</h3>
-      <p class="sum" id="slowSum"></p>
-      <div class="board" role="table" aria-label="Races held to a slow token speed" id="slowBoard"></div>
-      <p class="fine" id="slowFine"></p>
-    </div>
+    <details class="more" id="moreChecks">
+      <summary>More checks</summary>
+      <div class="sub" id="vsBlock" hidden>
+        <h3>One plain call, against a race</h3>
+        <p class="sum" id="vsSum"></p>
+        <div class="board" role="table" aria-label="One plain call against a PROOF race" id="vsBoard"></div>
+        <ul class="misses" id="vsMisses" aria-label="Questions the plain call got wrong"></ul>
+        <p class="fine" id="vsFine"></p>
+      </div>
+      <div class="sub" id="slowBlock" hidden>
+        <h3>The slow runner, checked</h3>
+        <p class="sum" id="slowSum"></p>
+        <div class="board" role="table" aria-label="Races held to a slow token speed" id="slowBoard"></div>
+        <p class="fine" id="slowFine"></p>
+      </div>
+    </details>
   </div>
+  <p class="fine" id="how-counted"><b>How we counted the waiting times:</b> a reply means the first comment by another person on the issue; some issues were closed without one, possibly by a fix; we chose these issues, so this is not an average for all developers.</p>
 </div></section>
 
 <section class="on-field" id="how"><div class="wrap sec">
@@ -353,8 +368,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     if (!t) return;
     Object.assign(names, st.names || {});
     const scored = t.right + t.wrong;
-    document.getElementById("resTitle").textContent = `${num(t.right)} of ${num(scored)} scored answers right. ${num(t.wrong)} wrong.`;
-    document.getElementById("resLede").textContent = `${num(t.questions)} real questions raced; ${num(t.not_scored)} have no public source to check against, so they are shown but not scored.`
+    document.getElementById("resTitle").textContent = `${num(t.wrong)} wrong answers on the ${num(scored)} questions that could be scored.`;
+    document.getElementById("resLede").textContent = `${num(t.right)} of ${num(scored)} scored answers right, and every answer comes with code that has already run against the live API. ${num(t.questions)} real questions raced; ${num(t.not_scored)} have no public source to check against, so they are shown but not scored.`
       + (t.no_verdict ? ` ${num(t.no_verdict)} ended with no verdict: PROOF claimed nothing there, and the table shows it.` : "")
       + (t.not_run ? ` ${num(t.not_run)} have not been run yet.` : "");
     const key = !!t.blocked, cols = key ? 5 : 4;
@@ -381,6 +396,18 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     showBaseline(st); showSlow(st);
   }
   fetch("/api/stats").then(r => r.json()).then(showStats).catch(() => {});
+
+  // the waiting-time line under the buttons: only when both the saved issue waits and the statistics exist
+  Promise.all([
+    fetch("/api/waits").then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch("/api/stats").then(r => r.ok ? r.json() : null).catch(() => null)
+  ]).then(([w, st]) => {
+    const med = st && st.measured && st.total ? st.total.median_seconds : null;
+    if (!w || w.questions == null || med == null) return;
+    const el = document.getElementById("waitsLine");
+    el.innerHTML = `${num(w.questions)} real questions developers posted on GitHub: ${num(w.over_week)} waited over a week or never got a reply. PROOF's typical answer: ${Number(med).toFixed(1)} seconds. <a href="#how-counted">How we counted</a>`;
+    el.hidden = false;
+  });
 }
 </script>
 <script src="/static/nav.js" defer></script>

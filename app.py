@@ -398,18 +398,29 @@ def proof(pid: str):
     raise HTTPException(404, "not found")
 
 
+def _most_first_script(events):
+    """True when most runners' very first script ran and printed a verdict, with no repair round needed."""
+    lanes = next((e.get("lanes") for e in events if e.get("type") == "start"), 6) or 6
+    won = sum(1 for e in events
+              if e.get("type") == "run_done" and e.get("verdict") and e.get("attempt", 0) == 0)
+    return won * 2 > lanes
+
+
 @app.get("/api/featured")
 def featured():
-    """The newest proven YES, honest NO and not-on-this-key among the owner's chosen races, for the landing replay."""
+    """The newest proven YES, honest NO and not-on-this-key among the owner's chosen races, for the landing
+    replay. When a choice exists, a race is preferred where most runners succeeded on their first script."""
     out = []
     marks = ",".join("?" * len(store.CURATED_ORIGINS))
     with db() as con:
         for v in ("YES", "NO", "BLOCKED"):
-            r = con.execute(f"select * from proofs where verdict=? and hidden=0 and events is not null and seconds<=12 "
-                            f"and origin in ({marks}) order by created desc limit 1",
-                            (v, *store.CURATED_ORIGINS)).fetchone()
-            if r:
-                out.append(_full(r))
+            rows = con.execute(f"select * from proofs where verdict=? and hidden=0 and events is not null and seconds<=12 "
+                               f"and origin in ({marks}) order by created desc limit 30",
+                               (v, *store.CURATED_ORIGINS)).fetchall()
+            pick = next((r for r in rows if _most_first_script(json.loads(r["events"] or "[]"))), None) or \
+                (rows[0] if rows else None)
+            if pick:
+                out.append(_full(pick))
     return out
 
 
@@ -528,7 +539,12 @@ if WEB.exists():
 
     @app.get("/")
     def landing():
-        return FileResponse(WEB / "index.html")
+        text = (WEB / "index.html").read_text()
+        st = _json_file(STATS_FILE)
+        med = ((st or {}).get("total") or {}).get("median_seconds") if isinstance(st, dict) and st.get("measured") else None
+        if med is not None and med > FAST_CLAIM_S:  # the lede's "about five seconds" must match the statistics
+            text = text.replace("Usually in about five seconds.", f"Usually in about {med:.0f} seconds.")
+        return HTMLResponse(text)
 
     @app.get("/app")
     def app_page():

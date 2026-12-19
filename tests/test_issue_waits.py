@@ -103,7 +103,6 @@ def test_fetch_without_a_token_stops_and_says_why(monkeypatch, capsys, tmp_path)
 
 # ---- the API and the landing page
 
-
 async def test_the_waits_api_serves_the_saved_figures_and_collection_date(fresh):
     async with client() as c:
         d = (await c.get("/api/waits")).json()
@@ -115,3 +114,65 @@ async def test_the_waits_api_has_nothing_when_the_file_is_missing(fresh, monkeyp
     async with client() as c:
         d = (await c.get("/api/waits")).json()
     assert d["questions"] is None and d["collected"] is None
+
+
+def test_the_landing_asks_for_the_waiting_times_and_hides_the_line_when_missing():
+    text = (ROOT / "web" / "index.html").read_text()
+    assert "Before you build on an API" in text and '<span class="hl">find out if it can.</span>' in text
+    assert "Ask in plain words. Six runners write real code and run it on the live API at the same time." in text
+    assert "you get code that already ran, or a clear no and what was tried. Usually in about five seconds." in text
+    assert 'id="waitsLine"' in text and "/api/waits" in text and "/api/stats" in text
+    assert "waited over a week or never got a reply" in text and "PROOF's typical answer" in text
+    assert 'href="#how-counted"' in text and 'id="how-counted"' in text
+    assert "a reply means the first comment by another person" in text
+    assert "some issues were closed without one, possibly by a fix" in text
+    assert "not an average for all developers" in text
+
+
+def test_the_comparison_and_slow_runner_live_in_a_closed_more_checks_details():
+    text = (ROOT / "web" / "index.html").read_text()
+    assert '<details class="more" id="moreChecks">' in text and "<summary>More checks</summary>" in text
+    assert 'id="moreChecks" open' not in text
+
+
+async def test_the_five_second_claim_matches_the_statistics_and_stops_above_six(fresh):
+    async with client() as c:
+        assert "Usually in about five seconds." in (await c.get("/")).text
+        proof_app.STATS_FILE.write_text(json.dumps({"measured": True, "total": {"median_seconds": 4.78}}))
+        assert "Usually in about five seconds." in (await c.get("/")).text
+        proof_app.STATS_FILE.write_text(json.dumps({"measured": True, "total": {"median_seconds": 6.1}}))
+        page = (await c.get("/")).text
+        assert "Usually in about five seconds." not in page and "Usually in about 6 seconds." in page
+        proof_app.STATS_FILE.write_text(json.dumps({"measured": True, "total": {"median_seconds": 8.4}}))
+        page = (await c.get("/")).text
+        assert "Usually in about five seconds." not in page and "Usually in about 8 seconds." in page
+
+
+def test_the_scored_median_in_the_readme_is_still_within_the_five_second_claim():
+    row = next(l for l in (ROOT / "README.md").read_text().splitlines() if l.startswith("| all |"))
+    assert float(row.split("|")[-4]) <= 6
+
+
+async def test_the_landing_prefers_a_featured_race_where_most_runners_succeeded_first_time(fresh):
+    def ev(wins):
+        out = [{"type": "start", "t": 0, "lanes": 6}]
+        for lane in range(wins):
+            out.append({"type": "run_done", "lane": lane, "attempt": 0, "verdict": "YES"})
+        out.append({"type": "verdict", "t": 3, "verdict": "YES"})
+        return json.dumps(out)
+
+    with proof_app.db() as con:
+        put(con, "newer", "Can I do A today?", origin="bench", verdict="YES", created=20, secs=4)
+        con.execute("update proofs set events=? where id='newer'", (ev(1),))
+        put(con, "first", "Can I do B today?", origin="bench", verdict="YES", created=10, secs=4)
+        con.execute("update proofs set events=? where id='first'", (ev(5),))
+    async with client() as c:
+        got = (await c.get("/api/featured")).json()
+    assert [p["id"] for p in got] == ["first"]
+
+
+def test_the_navigation_stays_on_one_line_at_390_pixels():
+    css = (ROOT / "web" / "proof.css").read_text()
+    i = css.index("@media (max-width:410px){")
+    block = css[i:css.index("\n}", i)]
+    assert ".nav .wrap" in block and ".brand" in block and ".nav .links" in block

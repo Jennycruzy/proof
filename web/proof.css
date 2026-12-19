@@ -166,6 +166,14 @@ button,input,select,textarea{font:inherit;color:inherit}
 }
 .who small{max-width:none}
 
+/* a narrow phone (390 px): the whole navigation stays on one line */
+@media (max-width:410px){
+  .nav .wrap{gap:12px}
+  .brand{font-size:20px}
+  .brand i{width:18px;height:18px}
+  .nav .links{gap:14px;font-size:13px}
+}
+
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
   .runner{clip-path:none}

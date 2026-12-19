@@ -322,7 +322,7 @@ class Race:
         self.final = None
         self.fatal = None
         self.account_error = None
-        self.lanes_ended = 0
+        self.tried = {}
 
     def now(self):
         return round(time.time() - self.t0, 2)
@@ -354,6 +354,7 @@ class Race:
                  f"If the question names a library, framework, SDK or endpoint, you MUST use exactly that. "
                  f"Otherwise use {styles[li % len(styles)]}. Variation for this attempt: {VARIANTS[li % len(VARIANTS)]}."}]
         slow = 0.0
+        self.tried[li] = {"lane": li, "calls": [], "result": "writing a script"}
         for attempt in range(REPAIRS + 1):
             if self.done.is_set():
                 return
@@ -364,6 +365,7 @@ class Race:
 
             rep = await self._call_model(li, msgs, 0.2 + 0.15 * li, progress)
             code = code_of(rep.text)
+            self._tried_code(li, code, "cut off before it finished" if rep.finish == "length" else None)
             slow += 0.5 + rep.tokens / SLOW_TPS
             await self._ev("gen_done", lane=li, attempt=attempt, secs=round(rep.secs, 2), tokens=rep.tokens,
                            model=rep.model, tps=round(rep.tokens / max(rep.secs - rep.ttft, 0.05)), code=code,
@@ -375,6 +377,7 @@ class Race:
                 continue
             if self.done.is_set():
                 return
+            self._tried_result(li, "still running when the race ended")
             await self._ev("run_start", lane=li, attempt=attempt)
             out, rc, es, refused = await self._run(code)
             slow += es
@@ -387,6 +390,10 @@ class Race:
             auth_no = v == "NO" and bool(AUTH_REFUSAL.search(evidence or ""))
             if auth_no:  # the platform refused this key; whether the feature exists is not shown by that
                 v = None
+            bare_no = v == "NO" and bare_missing_path(evidence, out)
+            if bare_no:  # a 404 on a path it chose is not evidence the feature is missing
+                v = None
+            self._tried_run(li, out, rc, v, evidence, bare=bare_no, relay=relay_refused, auth=auth_no)
             await self._ev("run_done", lane=li, attempt=attempt, secs=round(es, 2), rc=rc,
                            verdict=v, evidence=evidence, out=out[-1500:])
             if v and not self.done.is_set():
@@ -400,8 +407,17 @@ class Race:
                 await self._ev("review_done", lane=li, verdict=v, accepted=accepted, reason=rv.text.strip()[:240],
                                secs=round(rv.secs, 2), unparsed=word is None)
                 if accepted:
-                    await self._vote(li, v, evidence, code, out, slow)
-                    return
+                    self._tried_result(li, "works" if v == "YES" else (evidence or v))
+                    if await self._vote(li, v, evidence, code, out, slow):
+                        return
+                    # Another runner already showed this with a near-identical script: a second look has to differ.
+                    msgs += [{"role": "assistant", "content": rep.text},
+                             {"role": "user", "content": "Another runner already reached this NO with nearly the same "
+                              "script, so this does not count as a second check. Test the question a different way: "
+                              "another documented endpoint, other parameters or another library. Print YES if it "
+                              "turns out to work. Output only the full code."}]
+                    continue
+                self._tried_result(li, "sent back by the reviewer: " + re.sub(r"^\W*(?:SCRIPT_BUG|UNFAITHFUL)\W*", "", rv.text.strip()))
                 msgs += [{"role": "assistant", "content": rep.text},
                          {"role": "user", "content": "A reviewer rejected this: " + rv.text[:400] +
                           "\nRewrite the script so it proves the question exactly as asked. Output only the full code."}]
@@ -411,7 +427,11 @@ class Race:
                    if relay_refused else
                    "That refusal is about access or sign-in for this key, not a missing feature. If your call was "
                    "right, print VERDICT: BLOCKED with the server's exact words instead of NO.\n"
-                   if auth_no else "")
+                   if auth_no else
+                   "A 404 on a path you chose does not show the feature is missing; use the documented endpoint, or "
+                   "look for the feature on a related resource that does exist, and print NO only with behaviour you "
+                   "measured on a call that succeeded or an error that names the feature.\n"
+                   if bare_no else "")
             if OFF_ROUTE.search(out or ""):
                 why += ("The sandbox reaches the internet only through the relay. Every URL must start with the exact "
                         "relay base URL from the facts (including its vendor prefix), and any library must be pointed "
@@ -441,6 +461,9 @@ class Race:
         return {"yes": len(self.tally["YES"]), "no": len(self.tally["NO"]), "blocked": len(self.tally["BLOCKED"])}
 
     async def _vote(self, li, v, evidence, code, out, slow):
+        """Counts the vote. False when it is a NO that repeats a script already counted."""
+        if v == "NO" and any(self._same_script(x["code"], code) for x in self.tally[v]):
+            return False
         self.tally[v].append({"lane": li, "t": self.now(), "evidence": evidence, "code": code,
                               "out": out[-1500:], "ghost_t": round(slow, 2)})
         await self._ev("vote", lane=li, verdict=v, count=len(self.tally[v]))
@@ -448,9 +471,10 @@ class Race:
             votes = self.tally[v]
             self.final = {"verdict": v, "t": self.now(), "evidence": votes[0]["evidence"],
                           "code": votes[0]["code"], "out": votes[0]["out"], "lanes": [x["lane"] for x in votes],
-                          "ghost_t": round(max(x["ghost_t"] for x in votes), 2), "tally": self._tally()}
+                          "ghost_t": round(max(x["ghost_t"] for x in votes), 2), "tally": self._tally(), "tried": self._tried()}
             self.done.set()
             await self._ev("verdict", **self.final)
+        return True
 
     async def _settle(self, tasks):
         waiter = asyncio.create_task(self.done.wait())
@@ -493,7 +517,7 @@ class Race:
                 reason = "Fewer than two runners reached an answer they could back up."
             self.final = {"verdict": "UNSURE", "t": self.now(), "lean": lean, "reason": reason, "tally": tally,
                           "evidence": one["evidence"] if one else "", "code": one["code"] if one else "",
-                          "out": one["out"] if one else ""}
+                          "out": one["out"] if one else "", "tried": self._tried()}
             await self._ev("verdict", **self.final)
         return self.final
 
@@ -504,3 +528,258 @@ class Race:
             self.final["paused"] = True
         await self._ev("error", message=message)
         return self.final
+
+    def _relay_bases(self):
+        bases = []
+        for door in self.v.get("relay", []):
+            for host in (vendorfiles.RELAY, "{relay}", vendorfiles.RELAY.replace("127.0.0.1", "localhost")):
+                bases.append(f"{host}/{door['route']}")
+        return bases
+
+    def _same_script(self, a, b):
+        bases = self._relay_bases()
+        return (calls_made(a, bases) == calls_made(b, bases)
+                and _params_of(a) == _params_of(b) and _libs_of(a) == _libs_of(b))
+
+    def _tried_code(self, li, code, result=None):
+        e = self.tried.setdefault(li, {"lane": li, "calls": [], "result": "writing a script"})
+        e["calls"] = calls_made(code, self._relay_bases())
+        if result is not None:
+            e["result"] = _short_result(result)
+
+    def _tried_result(self, li, result):
+        e = self.tried.setdefault(li, {"lane": li, "calls": [], "result": "writing a script"})
+        e["result"] = _short_result(result)
+
+    def _tried_run(self, li, out, rc, v, evidence, bare=False, relay=False, auth=False):
+        if v == "YES":
+            res = "works"
+        elif v in ("NO", "BLOCKED"):
+            res = evidence or v
+        elif bare:
+            res = "sent back: " + (evidence or "404 on a path it chose")
+        elif relay:
+            res = "sent back: our relay refused a call"
+        elif auth:
+            res = "sent back: the key was refused, which does not answer the question"
+        elif rc != 0 or "Traceback" in (out or ""):
+            res = "crashed: " + _crash_summary(out)
+        else:
+            lines = [l.strip() for l in (out or "").splitlines() if l.strip()]
+            res = lines[-1] if lines else "no output"
+        self._tried_result(li, res)
+
+    def _tried(self):
+        return [{"lane": e["lane"], "calls": list(e["calls"]), "result": e["result"]}
+                for _, e in sorted(self.tried.items())]
+
+
+# ---------------------------------------------------------------- evidence and calls helpers
+
+MISSING_PATH = re.compile(r"(?i)\b404\b|\bnot found\b|\bdoes not exist\b|\bno such (?:endpoint|route|path)\b")
+MEASURED = re.compile(
+    r"(?i)\b422\b|\b(?:missing|absent)\b[^\n]{0,40}\b(?:field|key|property|parameter|usage|attribute|value|data)\b|"
+    r"\bno\s+(?:such\s+)?(?:\S+\s+)?(?:field|key|property|parameter|attribute)\b|"
+    r"\b(?:field|key|property|parameter|attribute)\b[^\n]{0,60}\b(?:does not exist|not found|is missing|absent)\b|"
+    r"\b(?:response|body|reply|object|item|result)s?\b[^\n]{0,40}\b(?:(?:does not|doesn't|did not|didn't) "
+    r"(?:have|contain|include|return|show)|lacks?|has no|had no)\b|"
+    r"\bignored\b|\bcapped\b|\bonly the first\b|\breturned \d+ (?:items|results|rows|entries)\b|"
+    r"\b(?:limit(?:ed)? (?:of|to|is)|maximum (?:of|is)|at most) \d+|\bunsupported (?:parameter|value|field)\b")
+
+
+def bare_missing_path(evidence, out):
+    """True when a NO rests on a 404 / Not Found for a path the script chose.
+
+    The evidence line decides. Another call that worked ("the repo returned 200") does not make a guessed path
+    evidence, so a success counts only with what its response lacked. The output is read only for a line that
+    states such a finding, or when the script gave no evidence line."""
+    said = evidence or out or ""
+    if not MISSING_PATH.search(said):
+        return False
+    findings = "\n".join(l for l in (out or "").splitlines() if not MISSING_PATH.search(l))
+    return not (MEASURED.search(said) or MEASURED.search(findings))
+
+
+def _short_result(text):
+    return re.sub(r"\s+", " ", redact(str(text or ""))).strip()[:140]
+
+
+def _crash_summary(out):
+    lines = [l.strip() for l in (out or "").splitlines() if l.strip()]
+    for line in reversed(lines):
+        if line.startswith("VERDICT:") or line.startswith("Traceback") or line.startswith('File "') or line == "^":
+            continue
+        return line
+    return "script failed"
+
+
+def _normal_path(raw, relay_bases):
+    if isinstance(relay_bases, str):
+        relay_bases = [relay_bases]
+    s = re.sub(r"\{[^{}]*\}", "{}", raw)
+    s = re.split(r"[?#]", s, 1)[0].strip()
+    if not s:
+        return ""
+    bases = sorted([str(b).rstrip("/") for b in (relay_bases or []) if b], key=len, reverse=True)
+    for base in bases:
+        if s == base:
+            return ""
+        if s.startswith(base + "/"):
+            s = s[len(base):]
+            break
+    if s.startswith("{}"):
+        rest = s[2:]
+        if rest.startswith("/"):
+            s = rest
+        elif not rest:
+            return ""
+    if "://" in s:
+        m = re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://[^/]*(/.*)?$", s)
+        if not m:
+            return ""
+        s = m.group(1) or "/"
+    if not s.startswith("/"):
+        # a bare relay route such as github/repos/... with the route prefix left on it
+        for base in bases:
+            route_path = re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://[^/]*(/.*)?$", base)
+            rp = (route_path.group(1) or "").rstrip("/") if route_path else ""
+            if rp and (s == rp[1:] or s.startswith(rp[1:] + "/")):
+                s = "/" + s[len(rp[1:]):].lstrip("/")
+                break
+    if not s.startswith("/"):
+        return ""
+    for base in bases:
+        route_path = re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://[^/]*(/.*)?$", base)
+        rp = (route_path.group(1) or "").rstrip("/") if route_path else ""
+        if len(rp) > 1 and (s == rp or s.startswith(rp + "/")):
+            s = s[len(rp):] or "/"
+            break
+    if any(c in s for c in ('"', "'", " ", "\n", "\r", "\t")):
+        return ""
+    return s
+
+
+_HTTP_VERBS = ("get", "post", "put", "patch", "delete", "head", "options")
+_SKIP_ROOTS = {"os", "sys", "re", "json", "time", "asyncio", "random", "math", "pathlib", "datetime",
+               "base64", "hashlib", "subprocess", "shutil", "tempfile", "urllib", "http", "socket",
+               "typing", "dataclasses", "collections", "itertools", "functools", "logging", "traceback",
+               "resp", "response", "r", "res", "result", "data", "body", "out", "err", "self", "msg",
+               "headers", "completion", "chunk", "event"}
+_LOCAL_METHODS = {"json", "text", "content", "raise_for_status", "close", "read", "decode", "encode",
+                  "strip", "split", "rsplit", "join", "format", "append", "extend", "add", "update",
+                  "items", "keys", "values", "get", "pop", "setdefault", "startswith", "endswith",
+                  "lower", "upper", "replace", "exists", "is_file", "is_dir", "read_text", "write_text",
+                  "run", "sleep", "now", "isoformat", "copy", "clear", "sort", "remove", "index",
+                  "count", "find", "search", "match", "findall", "sub", "loads", "dumps", "load", "dump",
+                  "print", "len", "str", "int", "float", "bool", "list", "dict", "set", "tuple", "open"}
+
+
+def calls_made(code, relay_bases):
+    """The calls a script makes, read from its text: ["GET /path", "client.sdk.call"], sorted."""
+    code = code or ""
+    found = []
+    for m in re.finditer(r"(?P<pre>[fFrRbBuU]{0,2})(?P<q>[\"'])(?P<val>[^\"'\n]*)(?P=q)", code):
+        line_start = code.rfind("\n", 0, m.start()) + 1
+        if code[line_start:m.start()].lstrip().startswith("#"):
+            continue
+        path = _normal_path(m.group("val"), relay_bases)
+        if not path:
+            continue
+        before = code[max(0, m.start() - 260):m.start()]
+        after = code[m.end():m.end() + 160]
+        method = ""
+        mm = re.search(r"\.(get|post|put|patch|delete|head|options)\s*\(\s*$", before, re.I)
+        if not mm:
+            mm = re.search(r"\.(get|post|put|patch|delete|head|options)\s*\([^()]*$", before[-160:], re.I)
+        if mm:
+            method = mm.group(1).upper()
+        else:
+            mm = re.search(r"\.request\s*\(\s*['\"]([A-Za-z]+)['\"]\s*,\s*(?:url\s*=\s*)?$", before)
+            if not mm:
+                mm = re.search(r"method\s*=\s*['\"]([A-Za-z]+)['\"]", before[-120:] + after)
+            if mm:
+                method = mm.group(1).upper()
+        if not method:
+            var = re.search(r"([A-Za-z_]\w*)\s*=\s*$", before)
+            if var:
+                tail = code[m.end():]
+                v = re.escape(var.group(1))
+                mm = (re.search(rf"\.(get|post|put|patch|delete|head|options)\s*\(\s*{v}\b", tail, re.I)
+                      or re.search(rf"\.request\s*\(\s*['\"]([A-Za-z]+)['\"]\s*,\s*{v}\b", tail))
+                if mm:
+                    method = mm.group(1).upper()
+        if not method:
+            method = "GET"
+        found.append(f"{method} {path}")
+    for m in re.finditer(r"(?<![\w.])([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+)\s*\(", code):
+        chain = m.group(1)
+        parts = chain.split(".")
+        if (parts[0] in _SKIP_ROOTS or parts[-1] in _LOCAL_METHODS or parts[-1].lower() in _HTTP_VERBS
+                or parts[-1] == "request" or parts[-1][:1].isupper()):
+            continue
+        found.append(chain)
+    return sorted({redact(x) for x in found if x})
+
+
+def _expr_at(text, i):
+    n, start, depth, quote = len(text), i, 0, None
+    while i < n and text[i] in " \t":
+        i += 1
+    start = i
+    while i < n:
+        c = text[i]
+        if quote:
+            if c == "\\":
+                i += 2
+                continue
+            if c == quote:
+                quote = None
+        elif c in "'\"":
+            quote = c
+        elif c in "([{":
+            depth += 1
+        elif c in ")]}":
+            if depth == 0:
+                break
+            depth -= 1
+        elif c in ",\n\r" and depth == 0:
+            break
+        i += 1
+    return text[start:i].strip()
+
+
+def _params_of(code):
+    code = code or ""
+    found = []
+    for m in re.finditer(r"[fFrRbBuU]{0,2}([\"'])([^\"'\n]*)\1", code):
+        s = m.group(2)
+        if "?" in s:
+            q = s.split("?", 1)[1].split("#", 1)[0]
+            if q:
+                found.append("query:" + re.sub(r"\{[^{}]*\}", "{}", q))
+    for m in re.finditer(
+            r"\b(params|json|data|body|files|query|payload|input|messages|model|max_tokens|temperature|"
+            r"per_page|page|limit|page_size|stream|sort|order|since|until|state|filter)\s*=\s*", code):
+        val = _expr_at(code, m.end())
+        if val:
+            found.append(m.group(1) + "=" + re.sub(r"\s+", "", val))
+    return tuple(sorted({redact(x) for x in found}))
+
+
+_LIB_NAMES = {"github": "pygithub", "huggingface_hub": "huggingface_hub", "openai": "openai",
+              "anthropic": "anthropic", "litellm": "litellm", "requests": "requests", "httpx": "httpx",
+              "urllib": "urllib", "http": "http", "langchain": "langchain", "langchain_openai": "langchain_openai",
+              "langchain_fireworks": "langchain_fireworks", "llama_index": "llama_index", "dspy": "dspy",
+              "autogen": "autogen", "pydantic_ai": "pydantic_ai", "instructor": "instructor"}
+
+
+def _libs_of(code):
+    code = code or ""
+    libs = set()
+    for m in re.finditer(r"(?m)^\s*(?:import|from)\s+([A-Za-z_][\w.]*)", code):
+        top = m.group(1).split(".")[0]
+        libs.add(_LIB_NAMES.get(top, top))
+    for name, alias in _LIB_NAMES.items():
+        if re.search(rf"\b{re.escape(name)}\.", code):
+            libs.add(alias)
+    return tuple(sorted(libs))

@@ -150,6 +150,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .triedbox > b{font:800 12px/1 var(--display);font-stretch:80%;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
 .tried{list-style:none;margin:0;padding:0;display:grid;gap:4px;font:12.5px/1.5 var(--mono);color:var(--muted)}
 .tried li b{color:var(--ink);font-weight:600}
+.tried li{overflow-wrap:anywhere}
+.tried code{font:inherit;color:var(--ink);background:var(--paper-2);padding:1px 5px;border-radius:4px}
+.tried span{display:block}
 
 @media (max-width:760px){
   .card{padding:18px 16px 16px}

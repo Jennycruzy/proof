@@ -316,11 +316,20 @@
   // "What was tried": one line per runner, when the race reports it (older races have none, so nothing shows)
   function triedHtml(tried) {
     if (!Array.isArray(tried) || !tried.length) return "";
-    return `<div class="triedbox"><b>What was tried</b><ul class="tried">` + tried.map(x =>
-      `<li><b>Runner ${Number(x.lane) + 1}</b> ${esc(x.calls)} call${Number(x.calls) === 1 ? "" : "s"} · ${esc(x.result)}</li>`).join("") + `</ul></div>`;
+    return `<div class="triedbox"><b>What was tried</b><ul class="tried">${triedItems(tried)}</ul></div>`;
+  }
+
+  // one line per runner: the calls its script made (at most three shown) and how it ended
+  function triedItems(tried) {
+    return tried.map(x => {
+      const calls = Array.isArray(x.calls) ? x.calls : [];
+      const shown = calls.slice(0, 3).map(c => `<code>${esc(c)}</code>`).join(" ");
+      const more = calls.length > 3 ? ` <small>and ${calls.length - 3} more</small>` : "";
+      return `<li><b>Runner ${Number(x.lane) + 1}</b> ${shown}${more} <span>${esc(once(x.result))}</span></li>`;
+    }).join("");
   }
   window.RaceCard.model = model;
   window.RaceCard.verdict = verdictOf;
   window.RaceCard.esc = esc;
-  window.RaceCard.once = once;
+  window.RaceCard.triedItems = triedItems; RaceCard.once = once;
 })();

@@ -1,4 +1,4 @@
-import json
+import json, shutil, subprocess
 from pathlib import Path
 
 import pytest
@@ -80,6 +80,24 @@ def test_what_was_tried_is_shown_only_when_the_race_has_it():
     assert "What was tried" in APP and "What was tried" in RACE
     assert "Array.isArray(v.tried)" in APP and 'if (!list.length || v.verdict === "YES") return ""' in APP
     assert "triedHtml(e.tried)" in RACE
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node to run the page's own script")
+async def test_the_page_can_draw_what_the_engine_says_was_tried():
+    """A real race result goes through the page's own code, so the two cannot drift apart."""
+    from test_engine import FakeModel, code_block, race
+    script = "```python\n# no\nimport httpx\nhttpx.get('http://127.0.0.1:8781/fireworks/inference/v1/guess')\n```"
+    final, _, _ = await race(FakeModel(lambda lane, m: script if lane < 2 else code_block("crash")))
+    assert final["verdict"] == "UNSURE" and len(final["tried"]) == 6
+    js = ("globalThis.window=globalThis;globalThis.matchMedia=()=>({matches:false,addEventListener(){}});"
+          "globalThis.document={createElement(){return {}},addEventListener(){}};"
+          + RACE + ";const R=globalThis.RaceCard||RaceCard;process.stdout.write(R.triedItems("
+          + json.dumps(final["tried"]) + "))")
+    out = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=20)
+    assert out.returncode == 0, out.stderr[-600:]
+    assert out.stdout.count("<li>") == 6 and "Runner 1" in out.stdout and "Runner 6" in out.stdout
+    assert "GET /inference/v1/guess" in out.stdout and "404" in out.stdout
+    assert "undefined" not in out.stdout and "[object" not in out.stdout and "NaN" not in out.stdout
 
 
 def test_an_unsure_answer_says_no_verdict_yet_and_offers_a_next_step():

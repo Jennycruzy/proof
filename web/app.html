@@ -258,7 +258,7 @@ function issueHtml(issue, secs) {
   const bits = [];
   if (issue.known_wait) {
     const h = issue.first_h;
-    if (h == null) bits.push("no reply from anyone else yet");
+    if (h == null) bits.push(issue.state === "closed" ? "no reply from anyone else" : "no reply from anyone else yet");
     else if (h < 24) { const n = Math.max(1, Math.floor(h)); bits.push(`first reply after ${n} hour${n === 1 ? "" : "s"}`); }
     else { const n = Math.round(h / 24); bits.push(`first reply after ${n} day${n === 1 ? "" : "s"}`); }
   }
@@ -271,8 +271,7 @@ function issueHtml(issue, secs) {
 function triedBlock(v) {
   const list = Array.isArray(v.tried) ? v.tried : [];
   if (!list.length || v.verdict === "YES") return "";
-  return `<h3>What was tried</h3><ul class="tried">` + list.map(x =>
-    `<li><b>Runner ${Number(x.lane) + 1}</b> · ${esc(x.calls)} call${Number(x.calls) === 1 ? "" : "s"} · ${esc(x.result)}</li>`).join("") + `</ul>`;
+  return `<h3>What was tried</h3><ul class="tried">${RaceCard.triedItems(list)}</ul>`;
 }
 
 // up to two answered questions that share words with this one, from the lists already loaded
@@ -299,7 +298,7 @@ function replyMarkdown(p, v, code) {
   const [, label] = VERDICT[v.verdict] || ["unsure", "No verdict"];
   const ev = once(v.verdict === "UNSURE" ? (v.reason || v.evidence || "") : (v.evidence || "")).replace(/\s+/g, " ").trim();
   const short = ev.length > 200 ? ev.slice(0, 197).trim() + "..." : ev;
-  const lines = [`**${p.question || ""}**`, "", `**${label}**${short ? " — " + short : ""}`, "", "```python", code || "", "```"];
+  const lines = [`**${p.question || ""}**`, "", `**${label}**${short ? ": " + short : ""}`, "", "```python", code || "", "```"];
   if (p.id) lines.push("", `Proof: ${location.origin}/p/${p.id}`);
   return lines.join("\n") + "\n";
 }

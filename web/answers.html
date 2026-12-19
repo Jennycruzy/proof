@@ -29,7 +29,7 @@
 .go .chip{margin-bottom:6px}
 .cell-l{display:none}
 .empty{color:var(--on-field);font:14px var(--mono);padding:20px 0}
-footer{border-top:1px solid rgba(255,255,255,.12);padding:28px 0 40px;font:13px/1.6 var(--mono);color:var(--on-field-2)}
+footer{border-top:1px solid rgba(255,255,255,.12);padding:28px 0 40px;font:13px/1.6 var(--mono);color:var(--on-field-2)}footer a{color:inherit}
 @media (max-width:980px){
   .row{grid-template-columns:130px minmax(0,1fr);}
   .row .src,.row .go{grid-column:2}
@@ -45,7 +45,7 @@ footer{border-top:1px solid rgba(255,255,255,.12);padding:28px 0 40px;font:13px/
 <body class="field">
 <header class="nav"><div class="wrap">
   <a class="brand" href="/"><i aria-hidden="true"></i>PROOF</a>
-  <nav class="links" aria-label="Main"><a href="/">Home</a><a class="btn btn-red btn-small" href="/app">Ask a question <span class="arrow" aria-hidden="true">→</span></a></nav>
+  <nav class="links" aria-label="Main"><a href="/">Home</a><a href="https://github.com/Jennycruzy/proof">GitHub</a><a class="btn btn-red btn-small" href="/app">Ask a question <span class="arrow" aria-hidden="true">→</span></a></nav>
 </div></header>
 <main class="wrap key">
   <section class="top">
@@ -55,7 +55,7 @@ footer{border-top:1px solid rgba(255,255,255,.12);padding:28px 0 40px;font:13px/
   </section>
   <div id="groups"><p class="empty">Loading the answer key…</p></div>
 </main>
-<footer><div class="wrap"><span>PROOF · the key was written from public documentation and logged API calls, not by a model.</span></div></footer>
+<footer><div class="wrap"><span>PROOF · the key was written from public documentation and logged API calls, not by a model. <a href="https://github.com/Jennycruzy/proof">Code on GitHub</a></span></div></footer>
 <script>
 {
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

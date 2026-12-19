@@ -594,3 +594,39 @@ async def test_a_refusal_for_an_unknown_vendor_still_counts_against_the_live_run
     c = make(ok_upstream)
     await c.get("/nothing/here", headers=hdr())
     assert relay.store.runs[KEY]["refused"] == 1
+
+
+# ---- a repeated query parameter, and one earlier result read back by its id
+
+async def test_every_copy_of_a_repeated_query_parameter_reaches_the_upstream():
+    seen.clear()
+    c = make(ok_upstream)
+    r = await c.get("/huggingface/api/models/openai-community/gpt2?expand[]=downloadsAllTime&expand[]=pipeline_tag", headers=hdr())
+    assert r.status_code == 200
+    assert seen[0].url.params.get_list("expand[]") == ["downloadsAllTime", "pipeline_tag"]
+
+
+async def test_escaped_and_empty_query_values_reach_the_upstream_as_sent():
+    seen.clear()
+    c = make(ok_upstream)
+    await c.get("/fireworks/inference/v1/models?q=a%2Bb%26c&empty=", headers=hdr())
+    assert seen[0].url.params["q"] == "a+b&c" and seen[0].url.params["empty"] == ""
+
+
+async def test_a_call_without_a_query_is_sent_without_one():
+    seen.clear()
+    c = make(ok_upstream)
+    await c.get("/fireworks/inference/v1/models", headers=hdr())
+    assert str(seen[0].url) == "https://api.fireworks.ai/inference/v1/models"
+
+
+async def test_one_chat_completion_or_response_can_be_read_by_its_id():
+    for p in ("chat/completions/chatcmpl-e4152829", "responses/resp_0123456789abcdef"):
+        assert await status("GET", "/fireworks/inference/v1/" + p) == 200, p
+
+
+async def test_the_lists_and_every_other_use_of_an_id_stay_refused():
+    for method, p in (("GET", "chat/completions"), ("GET", "responses"), ("DELETE", "chat/completions/chatcmpl-e4152829"),
+                      ("POST", "responses/resp_0123456789abcdef"), ("GET", "chat/completions/short"),
+                      ("GET", "chat/completions/chatcmpl-e4152829/messages"), ("GET", "responses/" + "a" * 81)):
+        assert await status(method, "/fireworks/inference/v1/" + p) == 403, (method, p)

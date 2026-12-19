@@ -699,3 +699,53 @@ async def test_a_runner_that_followed_a_download_off_the_api_is_told_to_assert_t
     await race(m, sandbox=Says("ConnectionError: Failed to resolve 'files.example.net'", 1))
     r = [p[-1]["content"] for p in writers_prompts(m) if len(p) > 2][0]
     assert "signature or expiry" in r and "was not opened" in r
+
+
+# ---- a 404 on the very path the question asked about
+
+ASKED = "Can I fetch a past chat completion again by its id (GET /chat/completions/{id})?"
+CALLED = 'import requests\nrequests.get(f"http://127.0.0.1:8781/fireworks/inference/v1/chat/completions/{cid}")'
+BASES = ["http://127.0.0.1:8781/fireworks"]
+
+
+@pytest.mark.parametrize("question", [ASKED, ASKED.replace("{id}", "<id>"), ASKED.replace("{id}", ":id")])
+def test_a_missing_route_that_the_question_names_is_an_answer(question):
+    assert engine.asked_path_missing(question, CALLED, "404 Path not found", BASES)
+
+
+@pytest.mark.parametrize("question,code,evidence", [
+    (ASKED, CALLED, "404 Not Found"),
+    (ASKED, CALLED, "404 completion not found"),
+    (ASKED, CALLED.replace("chat/completions", "completions"), "404 Path not found"),
+    ("Can I fetch a past chat completion again by its id?", CALLED, "404 Path not found"),
+    ("Can I use /chat/completions with tools?", CALLED, "404 Path not found"),
+    (ASKED, "", "404 Path not found"),
+    (ASKED, CALLED, ""),
+])
+def test_a_guessed_path_or_a_missing_item_is_still_not_an_answer(question, code, evidence):
+    assert not engine.asked_path_missing(question, code, evidence, BASES)
+
+
+class SameReply(FakeSandbox):
+    async def run(self, code, timeout, race):
+        return {"out": "VERDICT: NO - 404 Path not found", "rc": 0, "s": 0.1}
+
+
+async def test_two_different_scripts_on_the_named_path_settle_a_no_but_copies_do_not():
+    def block(lib):
+        return "```python\n" + CALLED.replace("requests", lib) + "\n```"
+    final, _, _ = await race(FakeModel(lambda lane, msgs: block("httpx" if lane % 2 else "requests")), sandbox=SameReply(), question=ASKED)
+    assert final["verdict"] == "NO"
+    final, _, _ = await race(FakeModel(lambda lane, msgs: block("requests")), sandbox=SameReply(), question=ASKED)
+    assert final["verdict"] == "UNSURE"
+
+
+# ---- an empty list for one of several things asked
+
+def test_one_empty_field_is_accepted_only_beside_a_filled_one():
+    assert "at least one is filled in as asked" in engine.REVIEW_YES
+    assert "If every one is empty, or a field is missing, that is not proof" in engine.REVIEW_YES
+
+
+def test_the_search_for_an_example_has_an_end():
+    assert "at most 8 candidates" in engine.FIND_EXAMPLE and "which one was empty" in engine.FIND_EXAMPLE

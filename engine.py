@@ -24,7 +24,7 @@ RACE_DEADLINE = 40          # seconds from the start of a race until it stops wa
 QUORUM = 2
 MAX_TOKENS = 2500
 WRITER_EFFORT = "none"     # a runner writes its first script straight away; thinking first used up MAX_TOKENS on half the replies
-THINK_TOKENS = 8000         # room for a reply that thinks first: a repaired script, or a review asked again
+THINK_TOKENS = 6000         # room for a reply that thinks first: a repaired script, or a review asked again
 # A NO whose evidence is an access or sign-in refusal is about the key, not the feature: it never counts as NO.
 AUTH_REFUSAL = re.compile(r"(?i)\b401\b|unauthori[sz]ed|authenticat|must have access|access .{0,40}restricted|"
                           r"requires? (a )?(token|login|authentication)|personal access token|not included in|"
@@ -39,7 +39,10 @@ NO_EXAMPLE = re.compile(r"(?i)AssertionError|could not resolve to an?\b|\b(?:0|z
                         r"test data|arbitrary|contains? no\b|(?:has|have|had) no\b|wrong (?:issue|example|item|number)")
 FIND_EXAMPLE = ("If the example you tested simply does not contain what the question asks about, that shows nothing about the "
                 "API. Do not reuse it and do not guess another one: first use a search or list call to find an example that "
-                "really has it, check that it does, then test the feature on that one.\n")
+                "really has it, check that it does, then test the feature on that one. Check at most 8 candidates and stop at the "
+                "first that fits. If the reply has its own field for each thing asked, filled in for at least one of them and an "
+                "empty list for another, do not demand a single example that has everything: assert the filled field and that the "
+                "empty one is present, and say in the evidence which one was empty.\n")
 RELAY_TAG = "[proof-relay]"  # starts every refusal the key relay itself makes
 RETRY_AFTER_CAP = 8         # longest we wait before the one retry after a 429
 # The side-by-side "slow" lane is an estimate, not a second run: the winning lanes' own token
@@ -67,6 +70,7 @@ Output:
 {out}
 
 Does this script genuinely prove the question AS ASKED (uses the exact library/framework/feature the question names, makes a real call, asserts the claimed behaviour on the real response, and prints its YES verdict only as a result of those assertions rather than unconditionally or by copying words from the question)? Imitating a framework with a different library does NOT count.
+When the question asks for several things and the response has a separate named field for each, it is enough that at least one is filled in as asked and the others are present but empty because this example has none, provided the evidence line says which were empty. If every one is empty, or a field is missing, that is not proof.
 Showing the behaviour end to end on a small, real sample is enough: do not demand exhaustive runs over large live data (every page of a big search, every model) when the script shows the mechanism working as asked.
 The script can reach only the API itself, not other hosts. When the question is whether a file can be downloaded, and the API answered the right call with a redirect whose Location is a signed, temporary download address (a signature or expiry in it) for that item, asserted on the real response, that is proof the API gives the download; following it is not needed. A redirect to a login page, another page or a moved API path proves nothing, and a question about what the file contains still needs the file.
 Your first line must be exactly one word: FAITHFUL or UNFAITHFUL. Then, on the following lines, one short reason."""
@@ -426,7 +430,8 @@ class Race:
             auth_no = v == "NO" and bool(AUTH_REFUSAL.search(evidence or ""))
             if auth_no:  # the platform refused this key; whether the feature exists is not shown by that
                 v = None
-            bare_no = v == "NO" and bare_missing_path(evidence, out)
+            bare_no = (v == "NO" and bare_missing_path(evidence, out)
+                       and not asked_path_missing(self.q, code, evidence, self._relay_bases()))
             if bare_no:  # a 404 on a path it chose is not evidence the feature is missing
                 v = None
             broken = v == "NO" and server_fault(evidence)
@@ -655,6 +660,25 @@ def bare_missing_path(evidence, out):
         return False
     findings = "\n".join(l for l in (out or "").splitlines() if not MISSING_PATH.search(l))
     return not (MEASURED.search(said) or MEASURED.search(findings))
+
+
+NO_ROUTE = re.compile(r"(?i)\b(?:path|route|endpoint|url) (?:was |is )?not found\b|\bno such (?:path|route|endpoint)\b|"
+                      r"\bunknown (?:path|route|endpoint|request url)\b|\bunrecognized request url\b|\bcannot get /")
+
+
+def _path_shape(path):
+    return re.sub(r"\{[^{}]*\}|<[^<>]*>|:[A-Za-z_]\w*", "{}", path).rstrip("/.,;:)?")
+
+
+def asked_path_missing(question, code, evidence, relay_bases):
+    """True when the question itself names a path with an id in it, the script called exactly that path, and the
+    server said the path (not the item) does not exist. The script did not guess that path, so the 404 is an answer."""
+    asked = {_path_shape(p) for p in re.findall(r"(?<![\w/])/[A-Za-z][^\s'\"]*", question or "")}
+    asked = {p for p in asked if p.count("/") > 1 and "{}" in p}
+    if not asked or not NO_ROUTE.search(evidence or ""):
+        return False
+    made = [_path_shape(c.split(" ", 1)[1]) for c in calls_made(code, relay_bases) if " " in c]
+    return any(m == p or m.endswith(p) for m in made for p in asked)
 
 
 SERVER_FAULT = re.compile(r"(?i)\binternal[ _](?:server[ _])?error\b|\bserver_error\b|\bbad gateway\b|\bservice unavailable\b|"

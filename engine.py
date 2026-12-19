@@ -353,7 +353,8 @@ class Race:
                 {"role": "user", "content": f"<question>\n{self.q}\n</question>\n"
                  f"If the question names a library, framework, SDK or endpoint, you MUST use exactly that. "
                  f"Otherwise use {styles[li % len(styles)]}. Variation for this attempt: {VARIANTS[li % len(VARIANTS)]}."}]
-        slow = 0.0; self.tried[li] = {"lane": li, "calls": [], "result": "writing a script"}
+        slow = 0.0
+        self.tried[li] = {"lane": li, "calls": [], "result": "writing a script"}
         for attempt in range(REPAIRS + 1):
             if self.done.is_set():
                 return
@@ -363,7 +364,8 @@ class Race:
                 await self._ev("gen_progress", lane=li, tokens=tokens)
 
             rep = await self._call_model(li, msgs, 0.2 + 0.15 * li, progress)
-            code = code_of(rep.text); self._tried_code(li, code, "cut off before it finished" if rep.finish == "length" else None)
+            code = code_of(rep.text)
+            self._tried_code(li, code, "cut off before it finished" if rep.finish == "length" else None)
             slow += 0.5 + rep.tokens / SLOW_TPS
             await self._ev("gen_done", lane=li, attempt=attempt, secs=round(rep.secs, 2), tokens=rep.tokens,
                            model=rep.model, tps=round(rep.tokens / max(rep.secs - rep.ttft, 0.05)), code=code,
@@ -375,19 +377,24 @@ class Race:
                 continue
             if self.done.is_set():
                 return
-            self._tried_result(li, "running"); await self._ev("run_start", lane=li, attempt=attempt)
+            self._tried_result(li, "still running when the race ended")
+            await self._ev("run_start", lane=li, attempt=attempt)
             out, rc, es, refused = await self._run(code)
             slow += es
             v, evidence = parse_verdict(out)
             # The relay reports how many of this run's calls it refused itself; a script often prints only
             # "Error code: 429" without the body, so the tag alone is not enough.
             relay_refused = v in ("NO", "BLOCKED") and (RELAY_TAG in out or refused > 0)
-            if relay_refused: v = None  # our own relay said no (path, cap or key): that says nothing about the platform
+            if relay_refused:  # our own relay said no (path, cap or key): that says nothing about the platform
+                v = None
             auth_no = v == "NO" and bool(AUTH_REFUSAL.search(evidence or ""))
-            if auth_no: v = None  # the platform refused this key; whether the feature exists is not shown by that
+            if auth_no:  # the platform refused this key; whether the feature exists is not shown by that
+                v = None
             bare_no = v == "NO" and bare_missing_path(evidence, out)
-            if bare_no: v = None  # a 404 on a path it chose is not evidence the feature is missing
-            self._tried_run(li, out, rc, v, evidence, bare=bare_no, relay=relay_refused, auth=auth_no); await self._ev("run_done", lane=li, attempt=attempt, secs=round(es, 2), rc=rc,
+            if bare_no:  # a 404 on a path it chose is not evidence the feature is missing
+                v = None
+            self._tried_run(li, out, rc, v, evidence, bare=bare_no, relay=relay_refused, auth=auth_no)
+            await self._ev("run_done", lane=li, attempt=attempt, secs=round(es, 2), rc=rc,
                            verdict=v, evidence=evidence, out=out[-1500:])
             if v and not self.done.is_set():
                 tmpl = {"YES": REVIEW_YES, "NO": REVIEW_NO, "BLOCKED": REVIEW_BLOCKED}[v]
@@ -400,18 +407,31 @@ class Race:
                 await self._ev("review_done", lane=li, verdict=v, accepted=accepted, reason=rv.text.strip()[:240],
                                secs=round(rv.secs, 2), unparsed=word is None)
                 if accepted:
-                    self._tried_result(li, "works" if v == "YES" else (evidence or v)); await self._vote(li, v, evidence, code, out, slow)
-                    return
-                self._tried_result(li, "sent back by the reviewer: " + rv.text.strip()); msgs += [{"role": "assistant", "content": rep.text},
+                    self._tried_result(li, "works" if v == "YES" else (evidence or v))
+                    if await self._vote(li, v, evidence, code, out, slow):
+                        return
+                    # Another runner already showed this with a near-identical script: a second look has to differ.
+                    msgs += [{"role": "assistant", "content": rep.text},
+                             {"role": "user", "content": "Another runner already reached this NO with nearly the same "
+                              "script, so this does not count as a second check. Test the question a different way: "
+                              "another documented endpoint, other parameters or another library. Print YES if it "
+                              "turns out to work. Output only the full code."}]
+                    continue
+                self._tried_result(li, "sent back by the reviewer: " + re.sub(r"^\W*(?:SCRIPT_BUG|UNFAITHFUL)\W*", "", rv.text.strip()))
+                msgs += [{"role": "assistant", "content": rep.text},
                          {"role": "user", "content": "A reviewer rejected this: " + rv.text[:400] +
                           "\nRewrite the script so it proves the question exactly as asked. Output only the full code."}]
                 continue
             why = ("That refusal came from our own relay, not from the platform, so it proves nothing about the "
                    "platform. Use only the base URLs and paths from the facts, and make fewer calls.\n"
                    if relay_refused else
-                   "That refusal is about access or sign-in for this key, not a missing feature. If your call was right, print VERDICT: BLOCKED with the server's exact words instead of NO.\n" if auth_no else
-                   "A 404 on a path you chose does not show the feature is missing; use the documented endpoint, or look for the feature on a related resource that does exist, and print NO only with behaviour you measured on a call that succeeded or an error that names the feature.\n" if bare_no else
-                   "")
+                   "That refusal is about access or sign-in for this key, not a missing feature. If your call was "
+                   "right, print VERDICT: BLOCKED with the server's exact words instead of NO.\n"
+                   if auth_no else
+                   "A 404 on a path you chose does not show the feature is missing; use the documented endpoint, or "
+                   "look for the feature on a related resource that does exist, and print NO only with behaviour you "
+                   "measured on a call that succeeded or an error that names the feature.\n"
+                   if bare_no else "")
             if OFF_ROUTE.search(out or ""):
                 why += ("The sandbox reaches the internet only through the relay. Every URL must start with the exact "
                         "relay base URL from the facts (including its vendor prefix), and any library must be pointed "
@@ -441,8 +461,11 @@ class Race:
         return {"yes": len(self.tally["YES"]), "no": len(self.tally["NO"]), "blocked": len(self.tally["BLOCKED"])}
 
     async def _vote(self, li, v, evidence, code, out, slow):
-        if v == "NO" and any(self._same_script(x["code"], code) for x in self.tally[v]): return
-        self.tally[v].append({"lane": li, "t": self.now(), "evidence": evidence, "code": code, "out": out[-1500:], "ghost_t": round(slow, 2)})
+        """Counts the vote. False when it is a NO that repeats a script already counted."""
+        if v == "NO" and any(self._same_script(x["code"], code) for x in self.tally[v]):
+            return False
+        self.tally[v].append({"lane": li, "t": self.now(), "evidence": evidence, "code": code,
+                              "out": out[-1500:], "ghost_t": round(slow, 2)})
         await self._ev("vote", lane=li, verdict=v, count=len(self.tally[v]))
         if len(self.tally[v]) >= QUORUM and not self.done.is_set():
             votes = self.tally[v]
@@ -451,6 +474,7 @@ class Race:
                           "ghost_t": round(max(x["ghost_t"] for x in votes), 2), "tally": self._tally(), "tried": self._tried()}
             self.done.set()
             await self._ev("verdict", **self.final)
+        return True
 
     async def _settle(self, tasks):
         waiter = asyncio.create_task(self.done.wait())
@@ -537,7 +561,7 @@ class Race:
         elif relay:
             res = "sent back: our relay refused a call"
         elif auth:
-            res = "sent back: sign-in refusal, could be BLOCKED"
+            res = "sent back: the key was refused, which does not answer the question"
         elif rc != 0 or "Traceback" in (out or ""):
             res = "crashed: " + _crash_summary(out)
         else:
@@ -554,21 +578,26 @@ class Race:
 
 MISSING_PATH = re.compile(r"(?i)\b404\b|\bnot found\b|\bdoes not exist\b|\bno such (?:endpoint|route|path)\b")
 MEASURED = re.compile(
-    r"(?i)\b(?:200|201|202|204)\b|\b422\b|\b(?:missing|absent)\b[^\n]{0,40}\b(?:field|key|property|parameter|usage|attribute|value|data)\b|"
-    r"\bno\s+(?:such\s+)?(?:field|key|property|parameter|attribute)\b|"
-    r"\b(?:does not|doesn't|did not|didn't) (?:have|contain|include|return|show)\b|\blacks?\b|"
-    r"\bwithout\b[^\n]{0,80}\b(?:field|key|property|usage|data)\b|\bignored\b|\bcapped\b|"
-    r"\bonly the first\b|\blimit(?:ed)?\b|\breturned \d+\b|\bresponse (?:has|had) no\b|"
-    r"\b(?:call|request|response) succeeded\b|\bsuccess(?:ful)? (?:response|call)\b|"
-    r"\bstatus(?: code)?[:= ]+(?:200|201|202|204|422)\b|\bunsupported (?:parameter|value|field)\b")
+    r"(?i)\b422\b|\b(?:missing|absent)\b[^\n]{0,40}\b(?:field|key|property|parameter|usage|attribute|value|data)\b|"
+    r"\bno\s+(?:such\s+)?(?:\S+\s+)?(?:field|key|property|parameter|attribute)\b|"
+    r"\b(?:field|key|property|parameter|attribute)\b[^\n]{0,60}\b(?:does not exist|not found|is missing|absent)\b|"
+    r"\b(?:response|body|reply|object|item|result)s?\b[^\n]{0,40}\b(?:(?:does not|doesn't|did not|didn't) "
+    r"(?:have|contain|include|return|show)|lacks?|has no|had no)\b|"
+    r"\bignored\b|\bcapped\b|\bonly the first\b|\breturned \d+ (?:items|results|rows|entries)\b|"
+    r"\b(?:limit(?:ed)? (?:of|to|is)|maximum (?:of|is)|at most) \d+|\bunsupported (?:parameter|value|field)\b")
 
 
 def bare_missing_path(evidence, out):
-    """True when the only thing shown is a 404 / Not Found for a path, with no measured behaviour."""
-    text = f"{evidence or ''}\n{out or ''}"
-    if not MISSING_PATH.search(text):
+    """True when a NO rests on a 404 / Not Found for a path the script chose.
+
+    The evidence line decides. Another call that worked ("the repo returned 200") does not make a guessed path
+    evidence, so a success counts only with what its response lacked. The output is read only for a line that
+    states such a finding, or when the script gave no evidence line."""
+    said = evidence or out or ""
+    if not MISSING_PATH.search(said):
         return False
-    return not MEASURED.search(text)
+    findings = "\n".join(l for l in (out or "").splitlines() if not MISSING_PATH.search(l))
+    return not (MEASURED.search(said) or MEASURED.search(findings))
 
 
 def _short_result(text):

@@ -459,8 +459,30 @@ def test_bare_missing_path_is_false_when_a_measured_behaviour_is_shown():
     assert not engine.bare_missing_path("422 Only the first 1000 search results are available", "status 422")
     assert not engine.bare_missing_path("page size capped at 100", "returned 100 items, capped")
     assert not engine.bare_missing_path("the parameter was ignored", "returned 1000 items, ignored per_page")
+    assert not engine.bare_missing_path("field 'stars_by_day' does not exist on the repository", "200 OK")
     # a 404 probe plus a real measurement is still a measurement
     assert not engine.bare_missing_path("404 on /x", "200 OK response lacks field 'usage'")
+
+
+def test_another_call_that_worked_does_not_turn_a_guessed_404_into_evidence():
+    assert engine.bare_missing_path("404: Not Found", "GET /repos/cli/cli -> 200\nGET /repos/cli/cli/issues/1/statuses -> 404")
+    assert engine.bare_missing_path("repo returned 200 but /statuses returned 404 Not Found", "")
+    assert engine.bare_missing_path("404 Not Found", "x-ratelimit-limit: 5000\nper_page=200\n404 Not Found")
+
+
+async def test_a_runner_that_repeats_a_no_is_asked_for_a_different_check_and_can_complete_it():
+    first = "```python\n# limit\nimport requests\nrequests.get('http://127.0.0.1:8781/fireworks/inference/v1/models')\n```"
+    second = first.replace("/models'", "/models?page=2'")
+
+    def writer(lane, m):
+        if lane > 1:
+            return code_block("crash")
+        return second if any("nearly the same script" in x["content"] for x in m) else first
+
+    model = FakeModel(writer)
+    final, events, _ = await race(model)
+    assert [p[-1]["content"] for p in model.prompts if "nearly the same script" in p[-1]["content"]]
+    assert final["verdict"] == "NO" and final["tally"]["no"] == 2 and len(kinds(events, "vote")) == 2
 
 
 async def test_two_runners_guessing_the_same_404_path_give_no_verdict():

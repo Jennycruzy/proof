@@ -749,3 +749,36 @@ def test_one_empty_field_is_accepted_only_beside_a_filled_one():
 
 def test_the_search_for_an_example_has_an_end():
     assert "at most 8 candidates" in engine.FIND_EXAMPLE and "which one was empty" in engine.FIND_EXAMPLE
+
+
+# ---- a usage counter that every runner shares
+
+@pytest.mark.parametrize("text", [
+    "304 returned empty body but rate limit still decreased on conditional requests (4850 -> 4846)",
+    "ETag gave 304 but X-RateLimit-Remaining dropped by 2 (4841 -> 4839), so it still costs rate limit",
+    "304 returned but rate limit was still consumed: remaining 4831 -> 4829",
+    "AssertionError: rate limit consumed: 4858 -> 4854", "the request still counts against the quota"])
+def test_a_counter_that_went_down_is_recognised(text):
+    assert engine.counter_moved(text)
+
+
+@pytest.mark.parametrize("text", [
+    "429 API rate limit exceeded", "the rate limit is 30 requests per minute", "422 Only the first 1000 search results are available",
+    "page size capped at 100", "x-ratelimit-remaining header is missing", "max_tokens was ignored", "", None])
+def test_a_limit_that_did_not_move_is_not(text):
+    assert not engine.counter_moved(text)
+
+
+async def test_a_no_from_a_shared_counter_never_counts_and_the_runner_learns_how_to_test_it():
+    m = FakeModel(lambda lane, msgs: code_block(f"x{lane}"))
+    final, events, _ = await race(m, sandbox=Says("VERDICT: NO - 304 but x-ratelimit-remaining dropped 4850 -> 4846"))
+    assert final["verdict"] == "UNSURE" and final["tally"]["no"] == 0 and not kinds(events, "review_start")
+    repairs = [p[-1]["content"] for p in writers_prompts(m) if len(p) > 2]
+    assert repairs and all(engine.SHARED_COUNTER in r for r in repairs)
+    assert all("same usage counter" in t["result"] for t in final["tried"])
+
+
+async def test_a_yes_rejected_because_the_counter_moved_is_told_the_same():
+    m = FakeModel(lambda lane, msgs: code_block("yes"), lambda msgs: "UNFAITHFUL\nthe rate limit remaining dropped from 10 to 8")
+    await race(m)
+    assert any(engine.SHARED_COUNTER in p[-1]["content"] for p in writers_prompts(m))

@@ -43,6 +43,10 @@ FIND_EXAMPLE = ("If the example you tested simply does not contain what the ques
                 "first that fits. If the reply has its own field for each thing asked, filled in for at least one of them and an "
                 "empty list for another, do not demand a single example that has everything: assert the filled field and that the "
                 "empty one is present, and say in the evidence which one was empty.\n")
+SHARED_COUNTER = ("The API's usage counters (such as x-ratelimit-remaining) are shared by every script running on this key right now, "
+                  "so a drop between two calls does not show that your call cost anything. Make the two calls back to back and repeat "
+                  "the pair up to 6 times: one pair in which the counter did not move proves the call was free. If it moved every "
+                  "time, that settles nothing: never print NO because of it.\n")
 RELAY_TAG = "[proof-relay]"  # starts every refusal the key relay itself makes
 RETRY_AFTER_CAP = 8         # longest we wait before the one retry after a 429
 # The side-by-side "slow" lane is an estimate, not a second run: the winning lanes' own token
@@ -437,7 +441,10 @@ class Race:
             broken = v == "NO" and server_fault(evidence)
             if broken:  # the server failed; that does not show what the API supports
                 v = None
-            self._tried_run(li, out, rc, v, evidence, bare=bare_no, relay=relay_refused, auth=auth_no, broken=broken)
+            shared = v == "NO" and counter_moved(evidence)
+            if shared:  # every runner uses the same key, so another one may have moved the counter
+                v = None
+            self._tried_run(li, out, rc, v, evidence, bare=bare_no, relay=relay_refused, auth=auth_no, broken=broken, shared=shared)
             await self._ev("run_done", lane=li, attempt=attempt, secs=round(es, 2), rc=rc,
                            verdict=v, evidence=evidence, out=out[-1500:])
             if v and not self.done.is_set():
@@ -470,6 +477,7 @@ class Race:
                 self._tried_result(li, "sent back by the reviewer: " + (said or "it did not prove the question"))
                 msgs += [{"role": "assistant", "content": rep.text},
                          {"role": "user", "content": "A reviewer rejected this: " + rv.text[:400] + "\n" +
+                          (SHARED_COUNTER if counter_moved(said) else "") +
                           (FIND_EXAMPLE if example_may_be_wrong(said, out[-800:] if v == "NO" else "") else "") +
                           "Rewrite the script so it proves the question exactly as asked. Output only the full code."}]
                 continue
@@ -494,7 +502,9 @@ class Race:
                         "redirect to a signed, temporary download address on another host, do not follow it: assert the "
                         "3xx status and that the Location holds a signature or expiry for the item you asked for, and say "
                         "in the evidence that the file itself was not opened.\n")
-            if example_may_be_wrong(out[-1800:]):
+            if shared or counter_moved(out[-1800:]):
+                why += SHARED_COUNTER
+            elif example_may_be_wrong(out[-1800:]):
                 why += FIND_EXAMPLE
             msgs += [{"role": "assistant", "content": rep.text},
                      {"role": "user", "content": why + "It failed:\n" + out[-1800:] + "\nFix the script. Output only the full corrected code."}]
@@ -611,7 +621,7 @@ class Race:
         e = self.tried.setdefault(li, {"lane": li, "calls": [], "result": "writing a script"})
         e["result"] = _short_result(result)
 
-    def _tried_run(self, li, out, rc, v, evidence, bare=False, relay=False, auth=False, broken=False):
+    def _tried_run(self, li, out, rc, v, evidence, bare=False, relay=False, auth=False, broken=False, shared=False):
         if v == "YES":
             res = "works"
         elif v in ("NO", "BLOCKED"):
@@ -620,6 +630,8 @@ class Race:
             res = "sent back: " + (evidence or "404 on a path it chose")
         elif broken:
             res = "sent back: the server failed (" + (evidence or "HTTP 5xx") + ")"
+        elif shared:
+            res = "sent back: other runners use the same usage counter"
         elif relay:
             res = "sent back: our relay refused a call"
         elif auth:
@@ -660,6 +672,17 @@ def bare_missing_path(evidence, out):
         return False
     findings = "\n".join(l for l in (out or "").splitlines() if not MISSING_PATH.search(l))
     return not (MEASURED.search(said) or MEASURED.search(findings))
+
+
+_COUNTER = r"(?:rate[ _-]?limit\w*|ratelimit|quota|allowance|remaining)"
+_MOVED = (r"(?:\b\d+\s*(?:->|\u2192|to)\s*\d+|\bdrop(?:s|ped)?\b|\bdecreas\w+|\bdecrement\w*|\bconsum\w+|\bwent down\b|"
+          r"\breduced\b|\bstill (?:costs?|counts?)\b)")
+COUNTER_MOVED = re.compile(rf"(?i){_COUNTER}[^\n]{{0,80}}?{_MOVED}|{_MOVED}[^\n]{{0,80}}?{_COUNTER}")
+
+
+def counter_moved(text):
+    """True when the text rests on a usage counter going down, which any other script on the same key can cause."""
+    return bool(COUNTER_MOVED.search(text or ""))
 
 
 NO_ROUTE = re.compile(r"(?i)\b(?:path|route|endpoint|url) (?:was |is )?not found\b|\bno such (?:path|route|endpoint)\b|"

@@ -551,3 +551,89 @@ def test_calls_made_returns_dotted_sdk_calls_and_never_a_key_or_header():
     assert not any("ghp_" in c or "Authorization" in c or "Bearer" in c for c in calls)
     assert calls == sorted(calls)
 
+
+# ---- tried: what each runner tried, on every verdict and on timeout
+
+def check_tried(final):
+    assert "tried" in final and isinstance(final["tried"], list)
+    lanes = [e["lane"] for e in final["tried"]]
+    assert len(lanes) == len(set(lanes)) and all(0 <= x < engine.LANES for x in lanes)
+    for e in final["tried"]:
+        assert isinstance(e["lane"], int) and isinstance(e["calls"], list)
+        assert isinstance(e["result"], str) and 0 < len(e["result"]) <= 140
+
+
+async def test_tried_is_carried_by_a_yes_verdict():
+    final, events, _ = await race(FakeModel(lambda lane, m: code_block("yes")))
+    assert final["verdict"] == "YES"
+    check_tried(final)
+    assert any(e["result"] == "works" for e in final["tried"])
+    assert kinds(events, "verdict")[0]["tried"] == final["tried"]
+
+
+async def test_tried_is_carried_by_a_no_verdict():
+    def writer(lane, m):
+        if lane == 0:
+            return "```python\n# limit\nrequests.get('http://127.0.0.1:8781/fireworks/inference/v1/models')\n```"
+        if lane == 1:
+            return "```python\n# limit\nrequests.get('http://127.0.0.1:8781/fireworks/inference/v1/models/auto')\n```"
+        return code_block("crash")
+
+    final, _, _ = await race(FakeModel(writer))
+    assert final["verdict"] == "NO"
+    check_tried(final)
+    by_lane = {e["lane"]: e for e in final["tried"]}
+    assert by_lane[0]["calls"] == ["GET /inference/v1/models"]
+    assert "422" in by_lane[0]["result"]
+
+
+async def test_tried_is_carried_by_a_blocked_verdict():
+    final, _, _ = await race(FakeModel(lambda lane, m: code_block("blocked")))
+    assert final["verdict"] == "BLOCKED"
+    check_tried(final)
+    assert any("not included" in e["result"] for e in final["tried"])
+
+
+async def test_tried_is_carried_by_an_unsure_verdict():
+    final, _, _ = await race(FakeModel(lambda lane, m: code_block("crash")))
+    assert final["verdict"] == "UNSURE"
+    check_tried(final)
+    assert any(e["result"].startswith("crashed:") for e in final["tried"])
+
+
+async def test_tried_is_there_when_time_runs_out():
+    sb = FakeSandbox(hang=True)
+    final, _, _ = await race(FakeModel(lambda lane, m: code_block("yes")), sandbox=sb, deadline=0.6)
+    assert final["verdict"] == "UNSURE" and "Time ran out" in final["reason"]
+    check_tried(final)
+    assert len(final["tried"]) == engine.LANES
+
+
+async def test_tried_records_a_reviewer_send_back():
+    model = FakeModel(lambda lane, m: code_block("yes"),
+                      reviewer=lambda m: "UNFAITHFUL\nit never asserted on the response")
+    final, _, _ = await race(model)
+    check_tried(final)
+    assert any(e["result"].startswith("sent back by the reviewer:") for e in final["tried"])
+
+
+async def test_no_secret_appears_in_tried():
+    secret = "ghp_" + "c" * 30
+
+    class Leaky(FakeSandbox):
+        async def run(self, code, timeout, race):
+            return {"out": f"using token {secret}\nVERDICT: NO - 422 Only the first 1000 search results are available",
+                    "rc": 0, "s": 0.1}
+
+    def writer(lane, m):
+        if lane == 0:
+            return (f"```python\n# limit\nrequests.get('http://127.0.0.1:8781/fireworks/inference/v1/models',\n"
+                    f"             headers={{'Authorization': 'Bearer {secret}'}})\n```")
+        if lane == 1:
+            return (f"```python\n# limit\nhttpx.get('http://127.0.0.1:8781/fireworks/inference/v1/models/auto',\n"
+                    f"          headers={{'Authorization': 'Bearer {secret}'}})\n```")
+        return code_block("crash")
+
+    final, events, _ = await race(FakeModel(writer), sandbox=Leaky())
+    assert final["verdict"] == "NO"
+    assert secret not in str(final["tried"]) and "ghp_" not in str(final["tried"])

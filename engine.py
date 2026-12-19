@@ -322,7 +322,7 @@ class Race:
         self.final = None
         self.fatal = None
         self.account_error = None
-        self.lanes_ended = 0
+        self.tried = {}
 
     def now(self):
         return round(time.time() - self.t0, 2)
@@ -353,7 +353,7 @@ class Race:
                 {"role": "user", "content": f"<question>\n{self.q}\n</question>\n"
                  f"If the question names a library, framework, SDK or endpoint, you MUST use exactly that. "
                  f"Otherwise use {styles[li % len(styles)]}. Variation for this attempt: {VARIANTS[li % len(VARIANTS)]}."}]
-        slow = 0.0
+        slow = 0.0; self.tried[li] = {"lane": li, "calls": [], "result": "writing a script"}
         for attempt in range(REPAIRS + 1):
             if self.done.is_set():
                 return
@@ -363,7 +363,7 @@ class Race:
                 await self._ev("gen_progress", lane=li, tokens=tokens)
 
             rep = await self._call_model(li, msgs, 0.2 + 0.15 * li, progress)
-            code = code_of(rep.text)
+            code = code_of(rep.text); self._tried_code(li, code, "cut off before it finished" if rep.finish == "length" else None)
             slow += 0.5 + rep.tokens / SLOW_TPS
             await self._ev("gen_done", lane=li, attempt=attempt, secs=round(rep.secs, 2), tokens=rep.tokens,
                            model=rep.model, tps=round(rep.tokens / max(rep.secs - rep.ttft, 0.05)), code=code,
@@ -375,7 +375,7 @@ class Race:
                 continue
             if self.done.is_set():
                 return
-            await self._ev("run_start", lane=li, attempt=attempt)
+            self._tried_result(li, "running"); await self._ev("run_start", lane=li, attempt=attempt)
             out, rc, es, refused = await self._run(code)
             slow += es
             v, evidence = parse_verdict(out)
@@ -387,7 +387,7 @@ class Race:
             if auth_no: v = None  # the platform refused this key; whether the feature exists is not shown by that
             bare_no = v == "NO" and bare_missing_path(evidence, out)
             if bare_no: v = None  # a 404 on a path it chose is not evidence the feature is missing
-            await self._ev("run_done", lane=li, attempt=attempt, secs=round(es, 2), rc=rc,
+            self._tried_run(li, out, rc, v, evidence, bare=bare_no, relay=relay_refused, auth=auth_no); await self._ev("run_done", lane=li, attempt=attempt, secs=round(es, 2), rc=rc,
                            verdict=v, evidence=evidence, out=out[-1500:])
             if v and not self.done.is_set():
                 tmpl = {"YES": REVIEW_YES, "NO": REVIEW_NO, "BLOCKED": REVIEW_BLOCKED}[v]
@@ -400,9 +400,9 @@ class Race:
                 await self._ev("review_done", lane=li, verdict=v, accepted=accepted, reason=rv.text.strip()[:240],
                                secs=round(rv.secs, 2), unparsed=word is None)
                 if accepted:
-                    await self._vote(li, v, evidence, code, out, slow)
+                    self._tried_result(li, "works" if v == "YES" else (evidence or v)); await self._vote(li, v, evidence, code, out, slow)
                     return
-                msgs += [{"role": "assistant", "content": rep.text},
+                self._tried_result(li, "sent back by the reviewer: " + rv.text.strip()); msgs += [{"role": "assistant", "content": rep.text},
                          {"role": "user", "content": "A reviewer rejected this: " + rv.text[:400] +
                           "\nRewrite the script so it proves the question exactly as asked. Output only the full code."}]
                 continue
@@ -448,7 +448,7 @@ class Race:
             votes = self.tally[v]
             self.final = {"verdict": v, "t": self.now(), "evidence": votes[0]["evidence"],
                           "code": votes[0]["code"], "out": votes[0]["out"], "lanes": [x["lane"] for x in votes],
-                          "ghost_t": round(max(x["ghost_t"] for x in votes), 2), "tally": self._tally()}
+                          "ghost_t": round(max(x["ghost_t"] for x in votes), 2), "tally": self._tally(), "tried": self._tried()}
             self.done.set()
             await self._ev("verdict", **self.final)
 
@@ -493,7 +493,7 @@ class Race:
                 reason = "Fewer than two runners reached an answer they could back up."
             self.final = {"verdict": "UNSURE", "t": self.now(), "lean": lean, "reason": reason, "tally": tally,
                           "evidence": one["evidence"] if one else "", "code": one["code"] if one else "",
-                          "out": one["out"] if one else ""}
+                          "out": one["out"] if one else "", "tried": self._tried()}
             await self._ev("verdict", **self.final)
         return self.final
 
@@ -516,6 +516,38 @@ class Race:
         bases = self._relay_bases()
         return (calls_made(a, bases) == calls_made(b, bases)
                 and _params_of(a) == _params_of(b) and _libs_of(a) == _libs_of(b))
+
+    def _tried_code(self, li, code, result=None):
+        e = self.tried.setdefault(li, {"lane": li, "calls": [], "result": "writing a script"})
+        e["calls"] = calls_made(code, self._relay_bases())
+        if result is not None:
+            e["result"] = _short_result(result)
+
+    def _tried_result(self, li, result):
+        e = self.tried.setdefault(li, {"lane": li, "calls": [], "result": "writing a script"})
+        e["result"] = _short_result(result)
+
+    def _tried_run(self, li, out, rc, v, evidence, bare=False, relay=False, auth=False):
+        if v == "YES":
+            res = "works"
+        elif v in ("NO", "BLOCKED"):
+            res = evidence or v
+        elif bare:
+            res = "sent back: " + (evidence or "404 on a path it chose")
+        elif relay:
+            res = "sent back: our relay refused a call"
+        elif auth:
+            res = "sent back: sign-in refusal, could be BLOCKED"
+        elif rc != 0 or "Traceback" in (out or ""):
+            res = "crashed: " + _crash_summary(out)
+        else:
+            lines = [l.strip() for l in (out or "").splitlines() if l.strip()]
+            res = lines[-1] if lines else "no output"
+        self._tried_result(li, res)
+
+    def _tried(self):
+        return [{"lane": e["lane"], "calls": list(e["calls"]), "result": e["result"]}
+                for _, e in sorted(self.tried.items())]
 
 
 # ---------------------------------------------------------------- evidence and calls helpers

@@ -257,12 +257,12 @@ All of it: the race engine, the sandbox, the key relay, the pages, the answer ke
 
 ## Tests
 
-The tests use a fake model and sandbox, call no model, and run in under a minute. The count comes from the code:
+Run them on any machine with Python 3.12. They need no key and no root: the model and the sandbox are fakes, so nothing is called or spent.
 
 ```sh
-/opt/proof/venv/bin/pip install -r requirements-dev.txt
-grep -rE "^\s*(async )?def test_" tests | wc -l      # how many test functions there are
-/opt/proof/venv/bin/python -m pytest -q               # runs them
+git clone https://github.com/Jennycruzy/proof && cd proof
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt -r requirements-dev.txt
+.venv/bin/python -m pytest -q
 ```
 
 They cover the relay (every allow and deny rule for each API, path tricks, GraphQL queries against mutations, subscriptions and batches, run-key lifetimes and call caps), the engine (verdict and reviewer parsing, quorum, splits, deadlines, repairs, relay-refused and sign-in-refused runs), vendor files, redaction, scoring and the two comparison blocks, the benchmark and queue scripts, the store, every app route and state, the owner commands, the nightly re-race and relabelling, and the waiting-time figures.

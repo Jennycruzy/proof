@@ -374,17 +374,17 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     document.getElementById("resLede").textContent = `${num(t.right)} of ${num(scored)} right, and every answer comes with code that has already run against the live API. ${num(t.questions)} real questions raced; ${num(t.not_scored)} have no public source to check against, so they are shown but not scored.`
       + (t.no_verdict ? ` The other ${num(t.no_verdict)} ended with no verdict: PROOF claimed nothing there.` : "")
       + (t.not_run ? ` ${num(t.not_run)} have not been run yet.` : "");
-    const key = !!t.blocked, cols = key ? 5 : 4;
+    const cols = 5;
     const rows = Object.entries(st.vendors).map(([id, v]) => `
       <div class="board-row" role="row" style="--cols:${cols}">
-        <span class="board-api" role="cell">${esc(names[id] || id)}<small>${num(v.questions)} questions · ${num(v.run)} run</small></span>
+        <span class="board-api" role="cell">${esc(names[id] || id)}<small>${num(v.questions)} questions · ${num(v.run)} run${v.blocked ? `<br>${num(v.blocked)} of the right answers: not on this key` : ""}</small></span>
         <span class="big" role="cell" data-l="Right" data-count="${v.right}">${v.right}</span>
         <span class="big${v.wrong ? "" : " zero"}" role="cell" data-l="Wrong" data-count="${v.wrong}">${v.wrong}</span>
         <span class="big" role="cell" data-l="No verdict" data-count="${v.no_verdict}">${v.no_verdict}</span>
-        ${key ? `<span class="big" role="cell" data-l="Not on this key" data-count="${v.blocked || 0}">${v.blocked || 0}</span>` : ""}
+        <span class="big" role="cell" data-l="Not scored" data-count="${v.not_scored}">${v.not_scored}</span>
         <span class="big" role="cell" data-l="Typical time">${secs(v.median_seconds)}</span>
       </div>`).join("");
-    document.getElementById("board").innerHTML = `<div class="board-row th" role="row" style="--cols:${cols}"><span role="columnheader">API</span><span role="columnheader">Right</span><span role="columnheader">Wrong</span><span role="columnheader">No verdict</span>${key ? `<span role="columnheader">Not on this key</span>` : ""}<span role="columnheader">Typical time</span></div>` + rows;
+    document.getElementById("board").innerHTML = `<div class="board-row th" role="row" style="--cols:${cols}"><span role="columnheader">API</span><span role="columnheader">Right</span><span role="columnheader">Wrong</span><span role="columnheader">No verdict</span><span role="columnheader">Not scored</span><span role="columnheader">Typical time</span></div>` + rows;
     const bars = document.getElementById("bars");
     bars.innerHTML = (t.median_seconds != null ? bar("Ultra-fast", "Fireworks Nexus, model auto", t.median_seconds, "fast", `${t.median_seconds.toFixed(1)} s typical`) : "")
       + (t.median_slow_seconds != null ? bar("Same tokens, 100 tok/s", "computed from each race", t.median_slow_seconds, "slow", `${t.median_slow_seconds.toFixed(1)} s typical`) : "")

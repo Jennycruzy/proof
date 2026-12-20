@@ -102,10 +102,16 @@ def record_history(con, race_id, vendor, question, verdict, seconds, checked, ki
     return flag
 
 
+def not_always(evidence):
+    """True when a NO rests on a counter-example: it works for some cases, not for every one the question claims."""
+    return (evidence or "").lower().startswith("not always")
+
+
 def history_for(con, vendor, question, limit=60):
     """Every check of a question, oldest first."""
-    rows = con.execute("select race_id,verdict,seconds,checked,flag,kind from question_history where qkey=? "
-                       "order by checked desc limit ?", (qkey(vendor, question), limit)).fetchall()
+    rows = con.execute("select h.race_id,h.verdict,h.seconds,h.checked,h.flag,h.kind,p.evidence from question_history h "
+                       "left join proofs p on p.id=h.race_id where h.qkey=? order by h.checked desc limit ?",
+                       (qkey(vendor, question), limit)).fetchall()
     return [dict(r) for r in reversed(rows)]
 
 

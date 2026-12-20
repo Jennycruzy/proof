@@ -33,7 +33,8 @@
     NO: { cls: "no", label: "Not supported", note: "" },
     BLOCKED: { cls: "blocked", label: "Not on this key", note: "This site's key was refused, so PROOF does not know the answer for your key. The code is ready to run with your own." },
   };
-  const verdictOf = v => VERDICTS[v] || { cls: "unsure", label: "No verdict", note: "" };
+  const NOT_ALWAYS = { cls: "no", label: "Not always", note: "" };   // a NO that rests on a counter-example
+  const verdictOf = (v, evidence) => v === "NO" && /^not always/i.test(evidence || "") ? NOT_ALWAYS : VERDICTS[v] || { cls: "unsure", label: "No verdict", note: "" };
   const VOTE_WORD = { YES: "yes", NO: "no", BLOCKED: "not on key" };
 
   window.RaceCard = function (root, opts = {}) {
@@ -194,7 +195,7 @@
       $("clock").textContent = Number(e.t).toFixed(2);
       $("clocksub").textContent = e.verdict === "UNSURE" ? "no agreement" : "winning time";
       const st = $("stamp"), ev = $("ev"), t = e.tally;
-      const vd = verdictOf(e.verdict), label = vd.label;
+      const vd = verdictOf(e.verdict, e.evidence), label = vd.label;
       const split = t ? `${t.yes} yes · ${t.no} no` + (t.blocked ? ` · ${t.blocked} not on key` : "") : "";
       const sub = e.verdict === "UNSURE" ? (split || "nothing claimed") : `${Number(e.t).toFixed(2)} s · 2 agreed`;
       st.innerHTML = `${label}<small>${sub}</small>`;

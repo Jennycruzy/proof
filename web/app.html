@@ -243,7 +243,7 @@ tabs.forEach((t, i) => { t.onclick = () => pick(t); t.onkeydown = e => {
   const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d) return;
   const n = tabs[(i + d + tabs.length) % tabs.length]; pick(n); n.focus(); }; });
 
-const VERDICT = {YES: ["yes", "Proven"], NO: ["no", "Not supported"], BLOCKED: ["blocked", "Not on this key"]};
+const mark = (verdict, evidence) => { const v = RaceCard.verdict(verdict, evidence); return [v.cls, v.label]; };
 const MACHINE = "Code for your machine (real API address, your key variable)";
 const AS_RAN = "Code exactly as it ran (the sandbox's relay address and run key)";
 const KEYNOTE = RaceCard.verdict("BLOCKED").note;
@@ -296,7 +296,7 @@ function similarAnswers(q, excludeId, n = 2) {
 
 // the answer as Markdown a developer can paste into an issue or a chat
 function replyMarkdown(p, v, code) {
-  const [, label] = VERDICT[v.verdict] || ["unsure", "No verdict"];
+  const [, label] = mark(v.verdict, v.evidence);
   const ev = once(v.verdict === "UNSURE" ? (v.reason || v.evidence || "") : (v.evidence || "")).replace(/\s+/g, " ").trim();
   const short = ev.length > 200 ? ev.slice(0, 197).trim() + "..." : ev;
   const lines = [`**${p.question || ""}**`, "", `**${label}**${short ? ": " + short : ""}`, "", "```python", code || "", "```"];
@@ -306,7 +306,7 @@ function replyMarkdown(p, v, code) {
 
 function historyHtml(list) {
   return list.map(h => {
-    const v = VERDICT[h.verdict] || ["unsure", "No verdict"];
+    const v = mark(h.verdict, h.evidence);
     return `<li class="${v[0]}"><b>${v[1]}</b>${dateOf(h.checked)}${h.seconds != null ? " · " + Number(h.seconds).toFixed(1) + " s" : ""}${h.flag ? `<br><span class="flip">Changed from proven</span>` : ""}</li>`;
   }).join("");
 }
@@ -321,7 +321,7 @@ function drawHistory(id, list) {
 function renderSheet(v, p) {
   const sheet = $("proof");
   if (sheet.dataset.id === p.id && sheet.dataset.done) return;
-  const [cls, label] = VERDICT[v.verdict] || ["unsure", "No verdict"];
+  const [cls, label] = mark(v.verdict, v.evidence);
   const unsure = cls === "unsure", blocked = v.verdict === "BLOCKED", t = v.tally;
   const created = p.created || Date.now() / 1000;
   const agreed = (v.lanes || []).length || (t ? Math.max(t.yes, t.no, t.blocked || 0) : 0);
@@ -333,10 +333,11 @@ function renderSheet(v, p) {
   let code = mine;
   const why = once(unsure ? (v.reason || "No two runners reached the same answer and passed review in time.") : (v.evidence || ""));
   const close = unsure && v.evidence ? `<br>Closest attempt: ${esc(once(v.evidence))}` : "";
-  const h = p.history?.length ? p.history : [{verdict: v.verdict, seconds: v.t, checked: created}];
+  const h = p.history?.length ? p.history : [{verdict: v.verdict, seconds: v.t, checked: created, evidence: v.evidence}];
   const vendorName = names[p.vendor] || p.vendor || "";
   const docs = vendors.find(x => x.id === p.vendor)?.docs_url || "";
   const head = v.verdict === "YES" ? "Proven: it works."
+    : label === "Not always" ? "Not for every case, and here is an example where it fails."
     : v.verdict === "NO" ? "Not supported, and here is the server's answer."
     : blocked ? "Not on this key: this site's key was refused, and here is the server's answer."
     : "No verdict yet. PROOF claims nothing.";
@@ -348,7 +349,7 @@ function renderSheet(v, p) {
       ${docs ? `<a class="btn btn-quiet btn-small" href="${esc(docs)}" target="_blank" rel="noopener noreferrer">Read the ${esc(vendorName)} docs</a>` : ""}
     </div>
     ${similar.length ? `<ul class="trylist" aria-label="Similar answered questions">` + similar.map(x => {
-      const rv = VERDICT[x.verdict] || ["unsure", "No verdict"];
+      const rv = mark(x.verdict, x.evidence);
       return `<li><a href="/p/${esc(x.id)}" data-id="${esc(x.id)}">${esc(x.question)}<small>${rv[1]}${x.seconds != null ? " · " + Number(x.seconds).toFixed(1) + " s" : ""}</small></a></li>`;
     }).join("") + `</ul>` : ""}` : "";
   sheet.dataset.id = p.id || ""; sheet.dataset.done = "1";
@@ -397,7 +398,7 @@ function showDetails(v, log) {
     <div class="sum"><div><b>${Number(v.t).toFixed(2)} s</b><span>ultra-fast${unsure ? "" : ", two agreed"}</span></div><div><b>${ghost}</b><span>${SLOW}</span></div><div><b>${x}</b><span>faster</span></div></div>`;
   const L = log.length ? log : [];
   $("log").innerHTML = L.map(l => `<li><span class="t">${Number(l.t).toFixed(2)}s</span><span class="who">Runner ${l.lane + 1}</span><span>${esc(l.text)}</span></li>`).join("")
-    + `<li><span class="t">${Number(v.t).toFixed(2)}s</span><span class="who">Verdict</span><span>${esc(unsure ? "no two runners agreed" : RaceCard.verdict(v.verdict).label + ", runners " + (v.lanes || []).map(n => n + 1).join(" and ") + " agreed")}</span></li>`;
+    + `<li><span class="t">${Number(v.t).toFixed(2)}s</span><span class="who">Verdict</span><span>${esc(unsure ? "no two runners agreed" : RaceCard.verdict(v.verdict, v.evidence).label + ", runners " + (v.lanes || []).map(n => n + 1).join(" and ") + " agreed")}</span></li>`;
   if (p.id && !p.history) setTimeout(() => fetch("/api/proof/" + encodeURIComponent(p.id)).then(r => r.ok ? r.json() : null).then(j => j?.history && drawHistory(p.id, j.history)).catch(() => {}), 1200);
   loadLists();
 }
@@ -483,7 +484,7 @@ async function open(id, push = true) {
 function markCurrent() { document.querySelectorAll(".answered a").forEach(a => a.toggleAttribute("aria-current", !!current && a.dataset.id === current.id)); }
 function rowsHtml(list) {
   return list.map(p => {
-    const v = VERDICT[p.verdict] || ["unsure","No verdict"];
+    const v = mark(p.verdict, p.evidence);
     const when = new Date(p.created * 1000).toLocaleDateString("en-GB", {day: "numeric", month: "short"});
     return `<li><a href="/p/${esc(p.id)}" data-id="${esc(p.id)}"><span class="chip ${v[0]}">${v[1]}</span>
       <span class="aq">${esc(p.question)}<small>${esc(names[p.vendor] || p.vendor)}</small></span>
@@ -495,7 +496,7 @@ function rowsHtml(list) {
 function draw() {
   const pass = p => filter === "all" || p.verdict === filter;
   const list = curated.filter(pass), vis = visitors.filter(pass);
-  $("list").innerHTML = list.length ? rowsHtml(list) : `<li class="empty">${curated.length ? "Nothing here yet." : "No answered questions have been chosen for this list yet."}</li>`;
+  $("list").innerHTML = list.length ? rowsHtml(list) : `<li class="empty">${vis.length ? "The ones with this answer were asked by visitors, just below." : curated.length ? "Nothing here yet." : "No answered questions have been chosen for this list yet."}</li>`;
   $("vlist").innerHTML = rowsHtml(vis);
   $("vhead").hidden = $("vlist").hidden = !vis.length;
   document.querySelectorAll(".answered a").forEach(a => a.onclick = e => { e.preventDefault(); open(a.dataset.id); });

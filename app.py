@@ -1,5 +1,5 @@
 """PROOF web server: start races, stream them live, keep every result for the gallery."""
-import asyncio, hashlib, html, importlib.util, ipaddress, json, os, re, shutil, time, uuid
+import asyncio, hashlib, html, importlib.util, ipaddress, json, os, re, shutil, time, uuid, math
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -280,7 +280,10 @@ def _refusal(ip, probe_ok):
     if not probe_ok:
         return 503, PAUSED_MESSAGE
     if _hour_count(ip) >= PER_IP_HOUR:
-        return 429, "You have started a lot of races this hour. Browse the answered questions, or try again later."
+        first = recent[ip][0] if recent[ip] else time.time()
+        mins = max(1, math.ceil((first + 3600 - time.time()) / 60))
+        return 429, (f"You have started {PER_IP_HOUR} races this hour. You can start the next one in {mins} "
+                     f"minute{'' if mins == 1 else 's'}; the answered questions all still replay.")
     if _daily_count() >= DAILY_RACES:
         return 503, "PROOF has run all the live races it can today. Answered races still replay; live ones are back tomorrow."
     if len(waiting) >= MAX_WAITING:
@@ -565,6 +568,8 @@ def _share_text(p):
     short = q if len(q) <= 90 else q[:87].rstrip() + "..."
     v, secs = p.get("verdict"), p.get("seconds")
     said = {"YES": "Proven", "NO": "Not supported", "BLOCKED": "Not on this key", "UNSURE": "No verdict"}.get(v)
+    if v == "NO" and store.not_always(p.get("evidence")):
+        said = "Not always"
     if not said:
         return f"PROOF · {short}", f"A live PROOF race: {q}"
     when = f" in {secs:.1f} s" if secs else ""

@@ -47,6 +47,21 @@ SHARED_COUNTER = ("The API's usage counters (such as x-ratelimit-remaining) are 
                   "so a drop between two calls does not show that your call cost anything. Make the two calls back to back and repeat "
                   "the pair up to 6 times: one pair in which the counter did not move proves the call was free. If it moved every "
                   "time, that settles nothing: never print NO because of it.\n")
+# "Any user", "every repository", "always": a claim about all cases, which examples that happen to work cannot prove.
+ASKS_EVERY = re.compile(r"(?i)(?<!without )(?<!there )(?<!if )(?<!not )(?<!up )\b(?:any|every)\s+"
+                        r"(?!way\b|of\b|time\b|chance\b|extra\b|more\b|other\b|better\b|\d)\w|"
+                        r"\b(?:for|on|with|of|across|from) all\b(?!-)|\balways\b")
+EVERY_HINT = ("The question may claim something for any, every or all of something, or always. If it does, examples you expect to "
+              "work prove nothing. Do not use well-known accounts or demo data: take at least 8 ordinary examples from a list or "
+              "search call and look for one where it fails (an empty or null value counts). If one real example fails, print "
+              "VERDICT: NO - Not always: <the example and what the API returned>, and say how many of those checked it worked "
+              "for. Print YES only if all of them passed, and give the number checked in the evidence. If the question only "
+              "asks to list or fetch a whole set, test that as usual.")
+EVERY_YES = ("\nOne more rule for this question, if it claims something for any, every or all of something, or always: the script is "
+             "FAITHFUL only if it checked at least 5 ordinary examples taken from a list or search call, not chosen because they "
+             "are known to work, and all of them passed. One or two hand-picked examples are UNFAITHFUL.")
+EVERY_NO = ("\nOne more rule for this question, if it claims something for any, every or all of something, or always: one real "
+            "example where the API's own reply shows it does not hold is GENUINE, even if it holds for others. A 404 counts when the same call worked for other examples; a rate limit, a refusal or an example that does not exist does not.")
 RELAY_TAG = "[proof-relay]"  # starts every refusal the key relay itself makes
 RETRY_AFTER_CAP = 8         # longest we wait before the one retry after a 429
 # The side-by-side "slow" lane is an estimate, not a second run: the winning lanes' own token
@@ -134,6 +149,19 @@ def example_may_be_wrong(*texts):
     return any(NO_EXAMPLE.search(t or "") for t in texts)
 
 
+def asks_every(question):
+    """True when the question may claim something for every case, so examples that work do not settle it."""
+    return bool(ASKS_EVERY.search(re.sub(r"(?i)\bwithout (?:\w+ ){0,3}any\b", "", question or "")))
+
+
+def cut_at_word(text, limit):
+    """The text as it is, or cut at the last whole word that fits, with an ellipsis."""
+    if len(text) <= limit:
+        return text
+    cut = text[:limit - 1]
+    return (cut[:cut.rfind(" ")] if " " in cut[limit // 2:] else cut).rstrip(" ,;:({[<") + "…"
+
+
 def code_of(text):
     m = re.findall(r"```(?:python)?\n(.*?)```", text, re.S)
     return m[0] if m else text
@@ -144,7 +172,7 @@ def parse_verdict(out):
     m = re.findall(r"(?m)^VERDICT: (YES|NO|BLOCKED)\b(.*)$", out)
     if len(m) != 1:
         return None, ""
-    return m[0][0], m[0][1].strip(" -")[:300]
+    return m[0][0], cut_at_word(m[0][1].strip(" -"), 300)
 
 
 def parse_review(text, good, bad):
@@ -394,6 +422,9 @@ class Race:
                 {"role": "user", "content": f"<question>\n{self.q}\n</question>\n"
                  f"If the question names a library, framework, SDK or endpoint, you MUST use exactly that. "
                  f"Otherwise use {styles[li % len(styles)]}. Variation for this attempt: {VARIANTS[li % len(VARIANTS)]}."}]
+        every = asks_every(self.q)
+        if every:
+            msgs[0]["content"] += "\n" + EVERY_HINT
         slow = 0.0
         cut = False
         self.tried[li] = {"lane": li, "calls": [], "result": "writing a script"}
@@ -434,7 +465,7 @@ class Race:
             auth_no = v == "NO" and bool(AUTH_REFUSAL.search(evidence or ""))
             if auth_no:  # the platform refused this key; whether the feature exists is not shown by that
                 v = None
-            bare_no = (v == "NO" and bare_missing_path(evidence, out)
+            bare_no = (v == "NO" and bare_missing_path(evidence, out) and not (every and fails_for_some(evidence, out))
                        and not asked_path_missing(self.q, code, evidence, self._relay_bases()))
             if bare_no:  # a 404 on a path it chose is not evidence the feature is missing
                 v = None
@@ -453,7 +484,8 @@ class Race:
             if v and not self.done.is_set():
                 tmpl = {"YES": REVIEW_YES, "NO": REVIEW_NO, "BLOCKED": REVIEW_BLOCKED}[v]
                 await self._ev("review_start", lane=li, verdict=v)
-                ask = [{"role": "user", "content": tmpl.format(q=self.q, code=code, out=out[-800:])}]
+                ask = [{"role": "user", "content": tmpl.format(q=self.q, code=code, out=out[-800:])
+                        + ({"YES": EVERY_YES, "NO": EVERY_NO}.get(v, "") if every else "")}]
                 good, bad = ("FAITHFUL", "UNFAITHFUL") if v == "YES" else ("GENUINE", "SCRIPT_BUG")
                 rv = await self._call_model(li, ask, 0, None)
                 slow += 0.5 + rv.tokens / SLOW_TPS
@@ -481,7 +513,7 @@ class Race:
                 msgs += [{"role": "assistant", "content": rep.text},
                          {"role": "user", "content": "A reviewer rejected this: " + rv.text[:400] + "\n" +
                           (SHARED_COUNTER if counter_moved(said) else "") +
-                          (FIND_EXAMPLE if example_may_be_wrong(said, out[-800:] if v == "NO" else "") else "") +
+                          (FIND_EXAMPLE if not every and example_may_be_wrong(said, out[-800:] if v == "NO" else "") else "") +
                           "Rewrite the script so it proves the question exactly as asked. Output only the full code."}]
                 continue
             why = ("That refusal came from our own relay, not from the platform, so it proves nothing about the "
@@ -508,7 +540,7 @@ class Race:
                         "in the evidence that the file itself was not opened.\n")
             if shared or counter_moved(out[-1800:]):
                 why += SHARED_COUNTER
-            elif example_may_be_wrong(out[-1800:]):
+            elif not every and example_may_be_wrong(out[-1800:]):
                 why += FIND_EXAMPLE
             msgs += [{"role": "assistant", "content": rep.text},
                      {"role": "user", "content": why + "It failed:\n" + out[-1800:] + "\nFix the script. Output only the full corrected code."}]
@@ -686,6 +718,16 @@ _MOVED = (r"(?:\b\d+\s*(?:->|\u2192|to)\s*\d+|\bdrop(?:s|ped)?\b|\bdecreas\w+|\b
 COUNTER_MOVED = re.compile(rf"(?i){_COUNTER}[^\n]{{0,80}}?{_MOVED}|{_MOVED}[^\n]{{0,80}}?{_COUNTER}")
 
 
+def fails_for_some(evidence, out):
+    """True for a "Not always" answer whose script saw the same call work for some of its examples and fail for another.
+
+    The calls that worked show the path is right, so a 404 for the other example is the API's answer about it."""
+    if not (evidence or "").lower().startswith("not always"):
+        return False
+    said = (out or "")[(out or "").lower().rfind("not always"):]
+    return any(0 < int(a) < int(b) for a, b in re.findall(r"\b(\d{1,6}) (?:out )?of (\d{1,6})\b", said))
+
+
 def counter_moved(text):
     """True when the text rests on a usage counter going down, which any other script on the same key can cause."""
     return bool(COUNTER_MOVED.search(text or ""))
@@ -743,11 +785,17 @@ def _short_result(text):
     return (cut[:cut.rfind(" ")] if " " in cut[90:] else cut).rstrip(" ,;:({[") + "…"
 
 
+NO_CONNECTION = re.compile(r"(?i)HTTPS?ConnectionPool|\bConnectionError\b|\bConnectError\b|ClientConnectorError|"
+                           r"name or service not known|name resolution")
+
+
 def _crash_summary(out):
     lines = [l.strip() for l in (out or "").splitlines() if l.strip()]
     for line in reversed(lines):
         if line.startswith("VERDICT:") or line.startswith("Traceback") or line.startswith('File "') or line == "^":
             continue
+        if NO_CONNECTION.search(line):
+            return "could not connect to an address outside the API"
         return line
     return "script failed"
 

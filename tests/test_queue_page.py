@@ -76,4 +76,4 @@ async def test_the_link_script_is_served_and_names_the_queue_only_behind_the_fla
 async def test_the_queue_page_states_what_it_lists(fresh):
     async with client() as c:
         text = (await c.get("/queue")).text
-    assert "Open issues from the last 60 days that hinge on what an API can do, answered by a race." in text
+    assert "Open GitHub issues from the last 60 days that turn on what an API can do." in text

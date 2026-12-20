@@ -140,6 +140,14 @@ def public_addresses(text, vendors, relay=RELAY):
     return text
 
 
+_EMAIL = re.compile(r"\b([A-Za-z0-9])[\w.+-]*@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})\b")
+
+
+def for_readers(text, vendors, relay=RELAY):
+    """Evidence or output as a page shows it: real API addresses, and people's email addresses cut to one letter."""
+    return _EMAIL.sub(r"\1***@\2", public_addresses(text, vendors, relay))
+
+
 def your_version(code, vendors, vendor_id, relay=RELAY):
     """The code as a visitor would paste it on their own machine: every relay address goes back to the
     API's real address and the run key goes back to the key's usual environment variable."""

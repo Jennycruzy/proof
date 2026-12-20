@@ -98,3 +98,18 @@ def test_a_page_shows_the_real_address_of_the_api_not_the_relay():
     ev = proof_app._yours({"type": "verdict", "evidence": "HEAD http://127.0.0.1:8781/huggingface/a/b/resolve/main/x gave 307",
                            "out": "http://127.0.0.1:8781/github/repos/a/b"}, "huggingface")
     assert ev["evidence"] == "HEAD https://huggingface.co/a/b/resolve/main/x gave 307" and ev["out"] == "https://api.github.com/repos/a/b"
+
+
+def test_a_page_never_shows_a_whole_email_address():
+    ev = proof_app._yours({"type": "run_done", "evidence": "octocat has some.one+x@mail.example.com", "out": "{'email': 'a@b.io'}"}, "github")
+    assert ev["evidence"] == "octocat has s***@mail.example.com" and ev["out"] == "{'email': 'a***@b.io'}"
+
+
+async def test_the_answer_lists_do_not_show_a_whole_email_address_either(fresh):
+    with proof_app.db() as con:
+        con.execute("insert into proofs (id,vendor,question,verdict,seconds,evidence,output,events,lanes,created,origin) values "
+                    "('mail1','github','Can I get an email?','YES',2.0,'got someone@mail.example.com','someone@mail.example.com','[]','[]',5.0,'bench')")
+    async with client() as c:
+        page = (await c.get("/api/proof/mail1")).text
+        rows = (await c.get("/api/gallery?list=curated")).text
+    assert "someone@" not in page + rows

@@ -123,3 +123,11 @@ def test_a_finding_is_shown_without_a_cut_header_or_a_stack_trace():
     assert ev["evidence"] == "only 100 commits" and ev["out"] == cut      # the real output stays whole
     assert ev["tried"][0]["result"] == "crashed: the sandbox blocked a call that did not go through the relay"
     assert ev["tried"][1]["result"] == "works"
+
+
+async def test_the_live_feed_asks_proxies_not_to_compress_it(fresh):
+    proof_app.races["feed1"] = {"events": [{"type": "verdict", "verdict": "YES", "t": 1.0}], "waiters": set(), "state": "done",
+                                "question": "Can I?", "vendor": "github", "created": 1.0}
+    async with client() as c:
+        r = await c.get("/api/race/feed1/events")
+    assert "no-transform" in r.headers["cache-control"]   # a proxy that compresses the feed holds it back until the race ends

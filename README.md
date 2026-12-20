@@ -247,7 +247,7 @@ python3.12 -m venv /opt/proof/sbx && /opt/proof/sbx/bin/pip install -r requireme
 sh deploy/install.sh        # units: firewall, relay, sandbox, web; log rotation; nightly database copy
 ```
 
-Put the keys in an environment file the units read (`FIREWORKS_API_KEY`, `GITHUB_TOKEN`, optionally `HF_TOKEN`), then start `proof-firewall`, `proof-relay`, `proof-sandbox` and `proof-web`. The web server listens on `127.0.0.1:8790`; put a reverse proxy in front and set `PROOF_TRUSTED_PROXY` to its address. With no model key the site starts paused; answered races still replay. `deploy/reboot-check.sh` checks that everything comes back after a reboot, without rebooting.
+Put the keys in an environment file the units read (`FIREWORKS_API_KEY`, `GITHUB_TOKEN`, optionally `HF_TOKEN`), then start `proof-firewall`, `proof-relay`, `proof-sandbox` and `proof-web`. The web server listens on `127.0.0.1:8790`; put a reverse proxy in front, set `PROOF_TRUSTED_PROXY` to its address, and leave `/api/race/*/events` uncompressed there (a compressed live feed arrives only when the race ends). With no model key the site starts paused; answered races still replay. `deploy/reboot-check.sh` checks that everything comes back after a reboot, without rebooting.
 
 Settings: `PROOF_DAILY_RACES`, `PROOF_PER_IP_HOUR`, `PROOF_MAX_LIVE`, `PROOF_MAX_WAITING`, `PROOF_NIGHTLY_CAP`, and `PROOF_GUARD_URL` (a local service the hostile tests check keeps answering).
 

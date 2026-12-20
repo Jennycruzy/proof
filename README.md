@@ -30,7 +30,7 @@ When two runners agree, the answer lands; when they do not, PROOF says "No verdi
 
 2. **Watch six runners race.** Each row is one runner: it writes a script (the row shows the model and the speed it wrote at), runs it, and is checked by a reviewer. The slow runner at the bottom is the same tokens at 100 tokens a second, computed from the race.
 
-   ![A race part way through: three runners writing, two running in the sandbox, one repairing a crashed script](docs/race-midrun.png)
+   ![A race part way through: five runners running their scripts in the sandbox, one already with the reviewer](docs/race-midrun.png)
 
 3. **Read the proof page.** When two runners agree, the page shows the stamp, the server's own words, working code and the real output. The link replays the whole race at its true speed.
 

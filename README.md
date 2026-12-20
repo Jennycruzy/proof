@@ -2,7 +2,7 @@
 
 Before you build on an API, find out if it can.
 
-**Live: https://proof.38.49.219.205.sslip.io**
+**Live: https://askproof.vercel.app**
 
 ## Judges: check it yourself
 
@@ -10,10 +10,10 @@ No account, no key, nothing to install.
 
 | Claim | Check it here | What you should see |
 |---|---|---|
-| It answers a new question in seconds | [Ask your own](https://proof.38.49.219.205.sslip.io/app) about the GitHub, Hugging Face or Fireworks API | A race, then a verdict with the code that ran; usually about five seconds |
-| A **Proven** answer is real | [This proof](https://proof.38.49.219.205.sslip.io/p/1c21ae606f27), then<br>`curl -s https://api.github.com/repos/cli/cli/pulls/1/files` | GitHub itself returns the same file, `command/pr.go`, with 82 lines added and 0 removed |
-| A **Not supported** answer is real | [This proof](https://proof.38.49.219.205.sslip.io/p/b9b5cc8fe651), then<br>`curl -s "https://api.github.com/search/repositories?q=cli&per_page=100&page=11"` | GitHub itself refuses to go past the first 1,000 search results |
-| 62 scored test questions: 60 right, 0 wrong, 2 no verdict | [The answer key](https://proof.38.49.219.205.sslip.io/answers) | Every test question, its known answer, the source and the race that answered it |
+| It answers a new question in seconds | [Ask your own](https://askproof.vercel.app/app) about the GitHub, Hugging Face or Fireworks API | A race, then a verdict with the code that ran; usually about five seconds |
+| A **Proven** answer is real | [This proof](https://askproof.vercel.app/p/1c21ae606f27), then<br>`curl -s https://api.github.com/repos/cli/cli/pulls/1/files` | GitHub itself returns the same file, `command/pr.go`, with 82 lines added and 0 removed |
+| A **Not supported** answer is real | [This proof](https://askproof.vercel.app/p/b9b5cc8fe651), then<br>`curl -s "https://api.github.com/search/repositories?q=cli&per_page=100&page=11"` | GitHub itself refuses to go past the first 1,000 search results |
+| 62 scored test questions: 60 right, 0 wrong, 2 no verdict | [The answer key](https://askproof.vercel.app/answers) | Every test question, its known answer, the source and the race that answered it |
 | It runs on Fireworks Nexus | [The Nexus table](#how-proof-uses-fireworks-nexus), or any live race | The model and its tokens a second on every runner's row |
 
 ![The landing page: a recorded race with six runners, the model and tokens a second on every row, and the peak speed](docs/landing.png)
@@ -104,10 +104,10 @@ The plain call was wrong on these questions:
 
 | question | the plain call said | the answer key says | race |
 |---|---|---|---|
-| Does sending a 'name' field on chat messages (as AutoGen does) work against Fireworks? | no | yes | [open](https://proof.38.49.219.205.sslip.io/p/b0180a646c0b) |
-| Can I call the Responses API style endpoint instead of chat completions? | no | yes | [open](https://proof.38.49.219.205.sslip.io/p/be18f624afe0) |
-| Can I get text embeddings for my RAG pipeline? | yes | blocked | [open](https://proof.38.49.219.205.sslip.io/p/b970f973d073) |
-| Can I rerank search results with a Fireworks reranker? | yes | blocked | [open](https://proof.38.49.219.205.sslip.io/p/bf5798b2e254) |
+| Does sending a 'name' field on chat messages (as AutoGen does) work against Fireworks? | no | yes | [open](https://askproof.vercel.app/p/b0180a646c0b) |
+| Can I call the Responses API style endpoint instead of chat completions? | no | yes | [open](https://askproof.vercel.app/p/be18f624afe0) |
+| Can I get text embeddings for my RAG pipeline? | yes | blocked | [open](https://askproof.vercel.app/p/b970f973d073) |
+| Can I rerank search results with a Fireworks reranker? | yes | blocked | [open](https://askproof.vercel.app/p/bf5798b2e254) |
 
 Twice the model said a documented feature does not exist; twice it said a feature works on a key where the API refuses it. A race finds the first kind by calling the API and the second by reading the refusal.
 

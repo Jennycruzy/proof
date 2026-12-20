@@ -148,6 +148,22 @@ def for_readers(text, vendors, relay=RELAY):
     return _EMAIL.sub(r"\1***@\2", public_addresses(text, vendors, relay))
 
 
+_PAGE_LINKS = re.compile(r"\s*\(Link: <.*\Z", re.S)
+_NO_ROUTE_OUT = re.compile(r"^crashed: \S*(?:ConnectionError|ConnectError)\b.*\Z", re.S)
+
+
+def evidence_line(text, vendors, relay=RELAY):
+    """A one-line finding as a page shows it: for_readers, without the paging header some scripts quote after it
+    (it is long and gets cut part way through an address). The real output on the page still has all of it."""
+    return _PAGE_LINKS.sub("", for_readers(text, vendors, relay))
+
+
+def tried_line(text, vendors, relay=RELAY):
+    """One runner's result in "what was tried". A refused connection is said in words, not as a stack trace."""
+    return _NO_ROUTE_OUT.sub("crashed: the sandbox blocked a call that did not go through the relay",
+                             evidence_line(text, vendors, relay))
+
+
 def your_version(code, vendors, vendor_id, relay=RELAY):
     """The code as a visitor would paste it on their own machine: every relay address goes back to the
     API's real address and the run key goes back to the key's usual environment variable."""

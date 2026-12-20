@@ -113,3 +113,13 @@ async def test_the_answer_lists_do_not_show_a_whole_email_address_either(fresh):
         page = (await c.get("/api/proof/mail1")).text
         rows = (await c.get("/api/gallery?list=curated")).text
     assert "someone@" not in page + rows
+
+
+def test_a_finding_is_shown_without_a_cut_header_or_a_stack_trace():
+    cut = "only 100 commits (Link: <https://api.github.com/x?page=2>; rel=\"next\", <https://api.github.com/reposit)"
+    crash = "crashed: requests.exceptions.ConnectionError: HTTPSConnectionPool(host=\"api.github.com\", port=443): Max retries"
+    ev = proof_app._yours({"type": "verdict", "evidence": cut, "out": cut,
+                           "tried": [{"lane": 5, "calls": [], "result": crash}, {"lane": 1, "calls": [], "result": "works"}]}, "github")
+    assert ev["evidence"] == "only 100 commits" and ev["out"] == cut      # the real output stays whole
+    assert ev["tried"][0]["result"] == "crashed: the sandbox blocked a call that did not go through the relay"
+    assert ev["tried"][1]["result"] == "works"

@@ -354,14 +354,18 @@ def gallery(vendor: str | None = None, limit: int = 50, which: str = Query("cura
     """list=curated: the races the owner chose. list=visitor: what visitors asked, short and clean ones only."""
     with db() as con:
         rows = store.public_list(con, which, vendor, min(max(limit, 1), GALLERY_MAX))
-    return [{**r, "evidence": vendorfiles.for_readers(r["evidence"] or "", engine.VENDORS)} for r in rows]
+    return [{**r, "evidence": vendorfiles.evidence_line(r["evidence"] or "", engine.VENDORS)} for r in rows]
 
 
 def _yours(ev, vendor):
     """An event with the API's real address in its evidence and output; a verdict also carries its code the way a
     visitor would copy it."""
-    ev = {**ev, **{k: vendorfiles.for_readers(ev[k], engine.VENDORS) for k in ("evidence", "out")
-                   if isinstance(ev.get(k), str)}}
+    for k, shown in (("evidence", vendorfiles.evidence_line), ("out", vendorfiles.for_readers)):
+        if isinstance(ev.get(k), str):
+            ev = {**ev, k: shown(ev[k], engine.VENDORS)}
+    if isinstance(ev.get("tried"), list):
+        ev = {**ev, "tried": [{**t, "result": vendorfiles.tried_line(t.get("result") or "", engine.VENDORS)}
+                              for t in ev["tried"]]}
     if ev.get("type") == "verdict" and ev.get("code"):
         ev = {**ev, "code_public": vendorfiles.your_version(ev["code"], engine.VENDORS, vendor)}
     return ev
@@ -404,8 +408,8 @@ def _full(r, history=True):
     d = dict(r)
     d["events"] = [_yours(e, d.get("vendor")) for e in json.loads(d.get("events") or "[]")]
     d["code_public"] = vendorfiles.your_version(d.get("code") or "", engine.VENDORS, d.get("vendor"))
-    for k in ("evidence", "output"):
-        d[k] = vendorfiles.for_readers(d.get(k) or "", engine.VENDORS)
+    d["evidence"] = vendorfiles.evidence_line(d.get("evidence") or "", engine.VENDORS)
+    d["output"] = vendorfiles.for_readers(d.get("output") or "", engine.VENDORS)
     d["lanes"] = json.loads(d.get("lanes") or "[]")
     with db() as con:
         d["issue"] = _origin_issue(con, r)

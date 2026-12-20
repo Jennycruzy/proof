@@ -12,7 +12,8 @@
 <link rel="stylesheet" href="/static/proof.css">
 <style>
 /* hero */
-.hero{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:clamp(32px,5vw,72px);align-items:center;min-height:calc(100svh - 68px);padding-block:40px 64px}
+.hero{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:clamp(32px,5vw,72px);align-items:start;min-height:calc(100svh - 68px);padding-block:40px 64px}
+.hero .triedbox{display:none}.hero .result{min-height:140px}.hero .evidence{max-height:140px;overflow:hidden}   /* the replay never moves the page; the proof page lists what was tried */
 h1{font:900 clamp(50px,6.4vw,100px)/.9 var(--display);font-stretch:66%;letter-spacing:-.005em;margin:0 0 26px;text-transform:uppercase;text-wrap:balance}
 h1 .hl{background:var(--yellow);color:var(--ink);padding:0 .08em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .lede{max-width:30em;color:var(--on-field);font-size:clamp(17px,1.35vw,19px);margin:0 0 30px}

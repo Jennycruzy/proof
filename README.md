@@ -10,17 +10,17 @@ No account, no key, nothing to install.
 
 | Claim | Check it here | What you should see |
 |---|---|---|
-| It answers a new question in seconds | [Ask your own](https://proof.38.49.219.205.sslip.io/app) about the GitHub or Fireworks API | A race, then a verdict with the code that ran; usually about five seconds |
+| It answers a new question in seconds | [Ask your own](https://proof.38.49.219.205.sslip.io/app) about the GitHub, Hugging Face or Fireworks API | A race, then a verdict with the code that ran; usually about five seconds |
 | A **Proven** answer is real | [This proof](https://proof.38.49.219.205.sslip.io/p/1c21ae606f27), then<br>`curl -s https://api.github.com/repos/cli/cli/pulls/1/files` | GitHub itself returns the same file, `command/pr.go`, with 82 lines added and 0 removed |
 | A **Not supported** answer is real | [This proof](https://proof.38.49.219.205.sslip.io/p/b9b5cc8fe651), then<br>`curl -s "https://api.github.com/search/repositories?q=cli&per_page=100&page=11"` | GitHub itself refuses to go past the first 1,000 search results |
-| 47 scored test questions: 45 right, 0 wrong, 2 no verdict | [The answer key](https://proof.38.49.219.205.sslip.io/answers) | Every test question, its known answer, the source and the race that answered it |
+| 62 scored test questions: 60 right, 0 wrong, 2 no verdict | [The answer key](https://proof.38.49.219.205.sslip.io/answers) | Every test question, its known answer, the source and the race that answered it |
 | It runs on Fireworks Nexus | [The Nexus table](#how-proof-uses-fireworks-nexus), or any live race | The model and its tokens a second on every runner's row |
 
 ![The landing page: a recorded race with six runners, the model and tokens a second on every row, and the peak speed](docs/landing.png)
 
 You are about to build on an API and need to know whether it can really do X. Ask PROOF in plain words: six runners write real code and run it on the live API at once, a reviewer checks every result, and when two agree you get code that already ran, or a clear no and what was tried. Usually in about five seconds.
 
-Posted on GitHub, that answer can take a long time: of the 58 real issues PROOF's test questions came from, 27 waited over a week or never got a reply from another person (`python scripts/issue_waits.py` prints the figures; `GET /api/waits` serves them). PROOF is for the developer who asked and the engineer answering: paste the question, wait a few seconds, send back a proof link.
+Posted on GitHub, that answer can take a long time: of the 66 real issues PROOF's test questions came from, 29 waited over a week or never got a reply from another person (`python scripts/issue_waits.py` prints the figures; `GET /api/waits` serves them). PROOF is for the developer who asked and the engineer answering: paste the question, wait a few seconds, send back a proof link.
 
 When two runners agree, the answer lands; when they do not, PROOF says "No verdict yet" and claims nothing, and the page says what was tried and what to try next.
 
@@ -79,15 +79,16 @@ Real questions from GitHub issues about the listed APIs are raced and scored aga
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Fireworks AI | 45 | 45 | 26 | 0 | 1 | 2 | 18 | 4.76 | 24 | 1 |
 | GitHub API | 22 | 22 | 19 | 0 | 1 | 0 | 2 | 5.5 | 16 | 0 |
-| all | 67 | 67 | 45 | 0 | 2 | 2 | 20 | 4.78 | 40 | 1 |
+| Hugging Face Hub | 15 | 15 | 15 | 0 | 0 | 1 | 0 | 2.44 | 14 | 4 |
+| all | 82 | 82 | 60 | 0 | 2 | 3 | 20 | 4.38 | 54 | 5 |
 
-47 questions could be scored: 45 right, 0 wrong, 2 no verdict. 67 real questions raced; 20 have no public source to check against, so they are shown but not scored.
+62 questions could be scored: 60 right, 0 wrong, 2 no verdict. 82 real questions raced; 20 have no public source to check against, so they are shown but not scored.
 
 The key marks a question "blocked" when the API refuses the key or plan the checks run on, so "Not on this key" is right there and is counted under "right" too; "unclear" is shown but never scored. "Within 8 s" counts right answers that arrived within eight seconds; "slow within 8 s" the same at 100 tokens a second.
 
 ## One plain call, against a race
 
-A race costs far more than one model call, so does it buy anything? The same model router was asked every scored question once, as a plain call with no code run, scored on the same key (`scripts/baseline.py` asks, `scripts/score.py --baseline` scores; replies in `bench/baseline.json`).
+A race costs far more than one model call, so does it buy anything? The same model router was asked the 47 scored Fireworks and GitHub questions once each, as a plain call with no code run, scored on the same key (`scripts/baseline.py` asks, `scripts/score.py --baseline` scores; replies in `bench/baseline.json`).
 
 ![The plain call against a race, on the landing page](docs/baseline.png)
 
@@ -207,7 +208,7 @@ Each API is one file in `vendors/`, read by the relay and the engine when they s
 ```toml
 id = 'huggingface'
 name = 'Hugging Face Hub'
-listed = false            # true shows it on the pages and lets visitors race it
+listed = true             # false keeps it off the pages while it is being tested
 facts = '''what a runner needs to know, e.g. base URL {relay}/huggingface and how to pass PROOF_RUN_KEY'''
 styles = ['the huggingface_hub library', 'raw REST with requests']
 examples = ['Can I list the files in a model repository without downloading it?']
@@ -233,7 +234,7 @@ The relay refuses every call the file does not allow; every key is documented at
 ## What an answer covers
 
 - **This key, on that day.** A verdict is what the live API did for PROOF's key when the race ran. Each page shows its date, and a refusal about the key or plan is stamped **Not on this key**, never **Not supported**.
-- **Reading, not changing.** Runners make model calls on Fireworks and read public data on GitHub. The relay refuses calls that would create, change or delete anything.
+- **Reading, not changing.** Runners make model calls on Fireworks and read public data on GitHub and the Hugging Face Hub. The relay refuses calls that would create, change or delete anything.
 - **Two runners have to agree.** When they do not, the page says "No verdict yet" and gives the closest script.
 
 ## Run it yourself

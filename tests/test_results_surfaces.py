@@ -23,7 +23,8 @@ def key(tmp_path, monkeypatch):
     monkeypatch.setattr(proof_app, "HANDCALLS", tmp_path / "none")
 
 
-async def test_answers_of_an_api_that_is_not_listed_stay_out_of_the_answer_key(fresh, key):
+async def test_answers_of_an_api_that_is_not_listed_stay_out_of_the_answer_key(fresh, key, monkeypatch):
+    monkeypatch.setitem(engine.VENDORS["huggingface"], "listed", False)
     async with client() as c:
         d = (await c.get("/api/answers")).json()
     assert [a["id"] for a in d["answers"]] == ["fw-1"]
@@ -32,7 +33,7 @@ async def test_answers_of_an_api_that_is_not_listed_stay_out_of_the_answer_key(f
 async def test_the_answer_key_names_every_listed_api(fresh, key):
     async with client() as c:
         d = (await c.get("/api/answers")).json()
-    assert d["vendors"] == {"fireworks": "Fireworks AI", "github": "GitHub API"}
+    assert d["vendors"] == {"fireworks": "Fireworks AI", "github": "GitHub API", "huggingface": "Hugging Face Hub"}
 
 
 async def test_switching_an_api_on_adds_its_answers_and_its_name_by_itself(fresh, key, monkeypatch):
@@ -67,7 +68,7 @@ async def test_the_statistics_pass_the_plain_call_and_slow_check_blocks_through(
 
 async def test_the_vendor_list_for_the_pages_has_only_listed_apis(fresh):
     async with client() as c:
-        assert [v["id"] for v in (await c.get("/api/vendors")).json()] == ["fireworks", "github"]
+        assert [v["id"] for v in (await c.get("/api/vendors")).json()] == ["fireworks", "github", "huggingface"]
 
 
 def test_no_page_hard_codes_the_name_of_an_api():
@@ -79,3 +80,21 @@ def test_no_page_hard_codes_the_name_of_an_api():
 def test_the_landing_reads_the_comparison_and_the_slow_check_from_the_statistics():
     text = (ROOT / "web" / "index.html").read_text()
     assert "st.baseline" in text and "st.slow_check" in text and 'id="vsBlock"' in text and 'id="slowBlock"' in text
+
+
+def test_the_plain_call_comparison_counts_only_the_apis_asked_both_ways():
+    import sys
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import score
+    row = lambda r, w, n: {"right": r, "wrong": w, "no_verdict": n}
+    stats = {"vendors": {"fireworks": row(26, 0, 1), "github": row(19, 0, 1), "huggingface": row(15, 0, 0)}, "total": row(60, 0, 2),
+             "baseline": {"total": {"right": 42, "wrong": 4, "no_answer": 1}, "wrong": [],
+                          "vendors": {v: {"right": 1, "wrong": 0, "no_answer": 0} for v in ("fireworks", "github")}}}
+    assert score.same_questions(stats) == row(45, 0, 2)
+    assert "PROOF race: 45 right, 0 wrong, 2 no verdict. Same 47 scored questions" in score.baseline_markdown(stats)
+
+
+def test_a_page_shows_the_real_address_of_the_api_not_the_relay():
+    ev = proof_app._yours({"type": "verdict", "evidence": "HEAD http://127.0.0.1:8781/huggingface/a/b/resolve/main/x gave 307",
+                           "out": "http://127.0.0.1:8781/github/repos/a/b"}, "huggingface")
+    assert ev["evidence"] == "HEAD https://huggingface.co/a/b/resolve/main/x gave 307" and ev["out"] == "https://api.github.com/repos/a/b"

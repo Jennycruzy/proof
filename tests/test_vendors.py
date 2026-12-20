@@ -39,11 +39,10 @@ def folder(tmp_path, monkeypatch):
     relay.reload_vendors()
 
 
-def test_the_real_vendor_files_load_and_hugging_face_is_not_listed():
+def test_the_real_vendor_files_load_and_are_listed():
     v = vendorfiles.load(ROOT / "vendors")
     assert {"fireworks", "github", "huggingface"} <= set(v)
-    assert v["huggingface"]["listed"] is False
-    assert v["fireworks"]["listed"] and v["github"]["listed"]
+    assert v["fireworks"]["listed"] and v["github"]["listed"] and v["huggingface"]["listed"]
     assert "{relay}" not in v["fireworks"]["facts"] and "127.0.0.1:8781" in v["fireworks"]["facts"]
     routes = vendorfiles.routes(v)
     assert set(routes) == {"fireworks", "github", "github-graphql", "huggingface"}
@@ -112,7 +111,8 @@ def test_two_files_cannot_claim_the_same_route(tmp_path):
         vendorfiles.load(tmp_path)
 
 
-async def test_an_unlisted_vendor_is_refused_by_the_race_endpoint_and_hidden_from_the_list(fresh):
+async def test_an_unlisted_vendor_is_refused_by_the_race_endpoint_and_hidden_from_the_list(fresh, monkeypatch):
+    monkeypatch.setitem(engine.VENDORS["huggingface"], "listed", False)
     assert engine.VENDORS["huggingface"]["listed"] is False
     async with client() as c:
         r = await c.post("/api/race", json={"question": "Can I list the files of a model?", "vendor": "huggingface"})

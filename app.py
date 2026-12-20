@@ -357,7 +357,10 @@ def gallery(vendor: str | None = None, limit: int = 50, which: str = Query("cura
 
 
 def _yours(ev, vendor):
-    """A verdict event with its code also written the way a visitor would copy it."""
+    """An event with the API's real address in its evidence and output; a verdict also carries its code the way a
+    visitor would copy it."""
+    ev = {**ev, **{k: vendorfiles.public_addresses(ev[k], engine.VENDORS) for k in ("evidence", "out")
+                   if isinstance(ev.get(k), str)}}
     if ev.get("type") == "verdict" and ev.get("code"):
         ev = {**ev, "code_public": vendorfiles.your_version(ev["code"], engine.VENDORS, vendor)}
     return ev
@@ -400,6 +403,8 @@ def _full(r, history=True):
     d = dict(r)
     d["events"] = [_yours(e, d.get("vendor")) for e in json.loads(d.get("events") or "[]")]
     d["code_public"] = vendorfiles.your_version(d.get("code") or "", engine.VENDORS, d.get("vendor"))
+    for k in ("evidence", "output"):
+        d[k] = vendorfiles.public_addresses(d.get(k) or "", engine.VENDORS)
     d["lanes"] = json.loads(d.get("lanes") or "[]")
     with db() as con:
         d["issue"] = _origin_issue(con, r)

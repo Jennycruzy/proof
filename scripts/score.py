@@ -245,6 +245,12 @@ def markdown(stats):
     return "\n".join(out)
 
 
+def same_questions(stats):
+    """The race results added up over the APIs the plain call was asked about, so both sides count the same questions."""
+    rows = [stats["vendors"].get(v) or {} for v in stats["baseline"]["vendors"]]
+    return {k: sum(r.get(k, 0) for r in rows) for k in ("right", "wrong", "no_verdict")}
+
+
 def baseline_markdown(stats, site=""):
     """The plain-call comparison as markdown. Every number comes from stats["baseline"] and the race results."""
     b = stats["baseline"]
@@ -252,11 +258,11 @@ def baseline_markdown(stats, site=""):
     out = ["| " + " | ".join(head) + " |", "|---|" + "---:|" * (len(head) - 1)]
     for name, v in list(b["vendors"].items()) + [("all", None)]:
         plain = v or b["total"]
-        proof = stats["vendors"].get(name) if v else stats["total"]
+        proof = stats["vendors"].get(name) if v else same_questions(stats)
         out.append("| " + " | ".join(str(c) for c in (
             "all" if v is None else _name(stats, name), plain["right"], plain["wrong"], plain["no_answer"],
             proof["right"], proof["wrong"], proof["no_verdict"])) + " |")
-    t, p = b["total"], stats["total"]
+    t, p = b["total"], same_questions(stats)
     out += ["", f"One plain call: {t['right']} right, {t['wrong']} wrong, {t['no_answer']} no answer. "
             f"PROOF race: {p['right']} right, {p['wrong']} wrong, {p['no_verdict']} no verdict. "
             f"Same {t['right'] + t['wrong'] + t['no_answer']} scored questions, same answer key."]

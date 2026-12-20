@@ -800,6 +800,196 @@
     "https://github.com/github/rest-api-description/blob/main/descriptions/api.github.com/api.github.com.json"
    ],
    "question_origin": "https://github.com/PyGithub/PyGithub/issues/2424"
+  },
+  {
+   "id": "hf-01",
+   "vendor": "huggingface",
+   "question": "Can I list the most-downloaded models, sorted by downloads descending, with a single GET to /api/models?",
+   "answer": "yes",
+   "source": "https://huggingface.co/docs/huggingface_hub/package_reference/hf_api",
+   "note": "list_models supports sort and direction. Live: GET /api/models?sort=downloads&direction=-1&limit=2 returned 200 with sentence-transformers/all-MiniLM-L6-v2 (145M downloads) first.",
+   "also": [
+    "https://huggingface.co/api/models?sort=downloads&direction=-1&limit=2",
+    "https://huggingface.co/.well-known/openapi.json"
+   ],
+   "question_origin": "https://github.com/huggingface/huggingface_hub/issues/1153"
+  },
+  {
+   "id": "hf-02",
+   "vendor": "huggingface",
+   "question": "Can I search models by text and also filter by pipeline tag (e.g. text-classification) in one request?",
+   "answer": "yes",
+   "source": "https://huggingface.co/docs/huggingface_hub/package_reference/hf_api",
+   "note": "list_models takes search and filter. Live: GET /api/models?search=bert&filter=text-classification&limit=1&expand[]=downloads&expand[]=likes&expand[]=tags returned 200 with nlptown/bert-base-multilingual-uncased-sentiment, tags including text-classification.",
+   "also": [
+    "https://huggingface.co/api/models?search=bert&filter=text-classification&limit=1&expand[]=downloads&expand[]=likes&expand[]=tags"
+   ],
+   "question_origin": "https://github.com/huggingface/huggingface_hub/issues/1153"
+  },
+  {
+   "id": "hf-03",
+   "vendor": "huggingface",
+   "question": "Can I get a model's parameter count and total safetensors size from the Hub API without downloading the weights?",
+   "answer": "yes",
+   "source": "https://huggingface.co/docs/huggingface_hub/package_reference/hf_api",
+   "note": "model_info/expand supports safetensors. Live: GET /api/models/openai-community/gpt2?expand[]=safetensors returned 200 with safetensors.total=137022720 and totalFileSize=548105171.",
+   "also": [
+    "https://huggingface.co/api/models/openai-community/gpt2?expand[]=safetensors&expand[]=cardData",
+    "https://huggingface.co/.well-known/openapi.json"
+   ],
+   "question_origin": "https://github.com/huggingface/huggingface_hub/issues/5158"
+  },
+  {
+   "id": "hf-04",
+   "vendor": "huggingface",
+   "question": "Can I list a repo's files with their sizes, recursively, without cloning it?",
+   "answer": "yes",
+   "source": "https://huggingface.co/docs/huggingface_hub/package_reference/hf_api",
+   "note": "list_repo_tree maps to /tree/<rev>. Live: GET /api/models/openai-community/gpt2/tree/main returned 200 with per-file size (model.safetensors 548105171, LFS entry); adding ?recursive=true&expand=true also returned 200 with lastCommit per entry.",
+   "also": [
+    "https://huggingface.co/api/models/openai-community/gpt2/tree/main",
+    "https://huggingface.co/api/models/openai-community/gpt2/tree/main?recursive=true&expand=true"
+   ],
+   "question_origin": "https://github.com/huggingface/huggingface_hub/issues/5361"
+  },
+  {
+   "id": "hf-05",
+   "vendor": "huggingface",
+   "question": "Can I read a model's or dataset's card metadata (license, languages, tags) as JSON without parsing the README?",
+   "answer": "yes",
+   "source": "https://huggingface.co/docs/huggingface_hub/package_reference/hf_api",
+   "note": "expand[]=cardData returns the parsed YAML front matter. Live: GET /api/models/openai-community/gpt2?expand[]=cardData returned 200 with cardData {language:en, license:mit}; /api/datasets/stanfordnlp/imdb?expand[]=cardData returned 200 with license and task_categories.",
+   "also": [
+    "https://huggingface.co/api/datasets/stanfordnlp/imdb?expand[]=cardData&expand[]=downloads&expand[]=tags"
+   ],
+   "question_origin": "https://github.com/huggingface/huggingface_hub/issues/4257"
+  },
+  {
+   "id": "hf-06",
+   "vendor": "huggingface",
+   "question": "Can I list the commit history of a repo branch through the read-only API?",
+   "answer": "yes",
+   "source": "https://huggingface.co/docs/huggingface_hub/package_reference/hf_api",
+   "note": "list_repo_commits maps to /commits/<rev>. Live: GET /api/models/openai-community/gpt2/commits/main returned 200 with a JSON array of commits (id, title, authors).",
+   "also": [
+    "https://huggingface.co/api/models/openai-community/gpt2/commits/main",
+    "https://huggingface.co/api/models/openai-community/gpt2/revision/main"
+   ],
+   "question_origin": "https://github.com/huggingface/huggingface_hub/issues/1661"
+  },
+  {
+   "id": "hf-07",
+   "vendor": "huggingface",
+   "question": "Can I search datasets and sort them by likes?",
+   "answer": "yes",
+   "source": "https://huggingface.co/docs/huggingface_hub/package_reference/hf_api",
+   "note": "list_datasets supports search, sort, direction. Live: GET /api/datasets?search=squad&sort=likes&direction=-1&limit=2&expand[]=likes returned 200: rajpurkar/squad (473 likes), rajpurkar/squad_v2 (302).",
+   "also": [
+    "https://huggingface.co/api/datasets?search=squad&sort=likes&direction=-1&limit=2&expand[]=likes"
+   ],
+   "question_origin": "https://github.com/huggingface/huggingface_hub/issues/1153"
+  },
+  {
+   "id": "hf-08",
+   "vendor": "huggingface",
+   "question": "Can I check a Space's SDK and runtime stage (running, paused, etc.) from the API?",
+   "answer": "yes",
+   "source": "https://huggingface.co/docs/huggingface_hub/package_reference/hf_api",
+   "note": "space_info supports expand sdk and runtime. Live: GET /api/spaces/gradio/hello_world?expand[]=sdk&expand[]=runtime returned 200 with sdk=gradio and runtime.stage=PAUSED. Listing also filters, e.g. /api/spaces?filter=docker returned 200.",
+   "also": [
+    "https://huggingface.co/api/spaces/gradio/hello_world?expand[]=sdk&expand[]=runtime",
+    "https://huggingface.co/api/spaces?filter=docker&limit=1&expand[]=sdk"
+   ],
+   "question_origin": "https://github.com/huggingface/huggingface_hub/issues/1153"
+  },
+  {
+   "id": "hf-09",
+   "vendor": "huggingface",
+   "question": "Can I page through all results of a model search using the cursor in the Link header?",
+   "answer": "yes",
+   "source": "https://huggingface.co/.well-known/openapi.json",
+   "note": "List endpoints return a Link header with rel=\"next\" containing a cursor. Live: GET /api/models?sort=downloads&direction=-1&limit=2 returned 200 with link: <...&cursor=...>; rel=\"next\".",
+   "also": [
+    "https://huggingface.co/api/models?sort=downloads&direction=-1&limit=2",
+    "https://huggingface.co/docs/huggingface_hub/package_reference/hf_api"
+   ],
+   "question_origin": "https://github.com/huggingface/huggingface_hub/issues/2741"
+  },
+  {
+   "id": "hf-10",
+   "vendor": "huggingface",
+   "question": "Can I find a file's exact size with a HEAD request to /resolve/<rev>/<file> instead of downloading it?",
+   "answer": "yes",
+   "source": "https://huggingface.co/docs/hub/models-downloading",
+   "note": "Live: HEAD /openai-community/gpt2/resolve/main/model.safetensors followed redirects; response carried x-linked-size: 548105171 and final content-length 548105171, matching the tree size. Docs do not spell out the header, so the live result decides.",
+   "also": [
+    "https://huggingface.co/openai-community/gpt2/resolve/main/model.safetensors",
+    "https://huggingface.co/api/models/openai-community/gpt2/tree/main"
+   ],
+   "question_origin": "https://huggingface.co/docs/huggingface_hub/package_reference/hf_api"
+  },
+  {
+   "id": "hf-11",
+   "vendor": "huggingface",
+   "question": "Can I see that a model is gated, and list its files, without having access to it?",
+   "answer": "yes",
+   "source": "https://huggingface.co/docs/hub/models-gated",
+   "note": "Gating restricts file download, not metadata. Live: GET /api/models/meta-llama/Llama-3.1-8B?expand[]=gated returned 200 {gated:\"manual\"}; GET /api/models/meta-llama/Llama-3.1-8B/tree/main returned 200 with the file list.",
+   "also": [
+    "https://huggingface.co/api/models/meta-llama/Llama-3.1-8B?expand[]=gated",
+    "https://huggingface.co/api/models/meta-llama/Llama-3.1-8B/tree/main"
+   ],
+   "question_origin": "https://github.com/huggingface/huggingface_hub/issues/3596"
+  },
+  {
+   "id": "hf-12",
+   "vendor": "huggingface",
+   "question": "Can I download config.json of a gated model (meta-llama/Llama-3.1-8B) with no token and no accepted terms?",
+   "answer": "blocked",
+   "source": "https://huggingface.co/docs/hub/models-gated",
+   "note": "Gated repos require accepted terms plus a token to download files. Live: GET /meta-llama/Llama-3.1-8B/resolve/main/config.json with no auth returned 401.",
+   "also": [
+    "https://huggingface.co/meta-llama/Llama-3.1-8B/resolve/main/config.json"
+   ],
+   "question_origin": "https://github.com/huggingface/huggingface_hub/issues/3430"
+  },
+  {
+   "id": "hf-13",
+   "vendor": "huggingface",
+   "question": "Can I jump straight to page N of /api/models results using a page= or offset parameter?",
+   "answer": "no",
+   "source": "https://github.com/huggingface/huggingface_hub/issues/2741",
+   "note": "Issue asks for pagination because only cursor-following exists. Live: GET /api/models?limit=2&page=2&sort=downloads returned 200 but the SAME first page (all-MiniLM-L6-v2 first); page is ignored and Link rel=next carries a cursor.",
+   "also": [
+    "https://huggingface.co/api/models?limit=2&page=2&sort=downloads",
+    "https://github.com/huggingface/huggingface_hub/issues/4257"
+   ],
+   "question_origin": "https://github.com/huggingface/huggingface_hub/issues/2741"
+  },
+  {
+   "id": "hf-14",
+   "vendor": "huggingface",
+   "question": "Can I sort the model list by parameter count (or model size) server-side?",
+   "answer": "no",
+   "source": "https://huggingface.co/docs/huggingface_hub/package_reference/hf_api",
+   "note": "list_models documents a fixed set of sort keys (downloads, likes, createdAt, lastModified, trendingScore...). Live: GET /api/models?sort=params&limit=1 returned 400 {\"error\":\"Invalid sort parameter: params\"}. Size must be fetched via expand[]=safetensors and sorted client side.",
+   "also": [
+    "https://huggingface.co/api/models?sort=params&limit=1"
+   ],
+   "question_origin": "https://github.com/huggingface/huggingface_hub/issues/1153"
+  },
+  {
+   "id": "hf-15",
+   "vendor": "huggingface",
+   "question": "Can I get more than 1000 models back from one /api/models request by setting a large limit?",
+   "answer": "no",
+   "source": "https://huggingface.co/docs/huggingface_hub/package_reference/hf_api",
+   "note": "Server caps page size. Live: GET /api/models?limit=1500&filter=gpt2 returned 200 with exactly 1000 items (not an error); more needs the Link rel=next cursor.",
+   "also": [
+    "https://huggingface.co/api/models?limit=1500&filter=gpt2",
+    "https://huggingface.co/docs/hub/models-download-stats"
+   ],
+   "question_origin": "https://github.com/huggingface/huggingface_hub/issues/2741"
   }
  ],
  "scope": "Fireworks questions are answered for the key PROOF holds: Fireworks Nexus with model auto. Where the docs and a direct call disagree, the logged direct call decides and the docs answer is kept as docs_answer."

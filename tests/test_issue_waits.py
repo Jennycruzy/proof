@@ -27,15 +27,15 @@ def test_the_saved_file_gives_the_expected_figures():
     doc = json.loads((ROOT / "bench" / "issue_waits.json").read_text())
     answers = json.loads((ROOT / "bench" / "answers.json").read_text())
     f = waits.figures(doc, answers)
-    assert (f["questions"], f["over_week"], f["over_day"], f["no_reply"]) == (58, 27, 33, 17)
-    assert f["collected"] == "2026-12-19"
+    assert (f["questions"], f["over_week"], f["over_day"], f["no_reply"]) == (66, 29, 37, 19)
+    assert f["collected"] == "2026-12-20"
 
 
 def test_the_command_prints_the_figures_from_the_saved_file(capsys):
     assert waits.main([]) == 0
     out = capsys.readouterr().out
-    assert "58 GitHub issues" in out and "27 waited over a week" in out
-    assert "33 waited over 24 hours" in out and "17 have no reply" in out
+    assert "66 GitHub issues" in out and "29 waited over a week" in out
+    assert "37 waited over 24 hours" in out and "19 have no reply" in out
 
 
 def test_pull_requests_are_skipped_and_each_issue_counts_once():
@@ -106,7 +106,7 @@ def test_fetch_without_a_token_stops_and_says_why(monkeypatch, capsys, tmp_path)
 async def test_the_waits_api_serves_the_saved_figures_and_collection_date(fresh):
     async with client() as c:
         d = (await c.get("/api/waits")).json()
-    assert d == {"questions": 58, "over_week": 27, "over_day": 33, "no_reply": 17, "collected": "2026-12-19"}
+    assert d == {"questions": 66, "over_week": 29, "over_day": 37, "no_reply": 19, "collected": "2026-12-20"}
 
 
 async def test_the_waits_api_has_nothing_when_the_file_is_missing(fresh, monkeypatch, tmp_path):

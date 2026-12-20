@@ -190,7 +190,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 <section class="sheet" id="results"><div class="wrap sec">
   <div class="sec-head">
     <h2 id="resTitle">Benchmark being re-run on the live engine</h2>
-    <div><p id="resLede">Real developer questions, taken from GitHub issues about Fireworks and the GitHub API, are being raced again on the live engine and checked against a written answer key. The numbers appear here once that run has been scored.</p>
+    <div><p id="resLede">Real developer questions, taken from GitHub issues about Fireworks, the GitHub API and the Hugging Face Hub, are being raced again on the live engine and checked against a written answer key. The numbers appear here once that run has been scored.</p>
     <p style="margin-top:16px"><a class="btn btn-ink btn-small" href="/answers">See the answer key</a></p></div>
   </div>
   <div id="resBody" hidden>
@@ -249,7 +249,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     <div class="link">calls 127.0.0.1 only</div>
     <div class="box"><b>Key relay</b>Swaps in the real key, forwards a short list of calls to that API, refuses writes.</div>
     <div class="link">HTTPS</div>
-    <div class="box"><b>The live API</b>Fireworks AI or GitHub. The answer is whatever it really does today.</div>
+    <div class="box"><b>The live API</b>Fireworks AI, GitHub or Hugging Face. The answer is whatever it really does today.</div>
   </div>
 </div></section>
 
@@ -342,7 +342,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
   function showBaseline(st) {
     const b = st.baseline, t = b && b.total;
     if (!t) return;
-    const p = st.total, nm = id => (st.names || {})[id] || names[id] || id;
+    const p = {right: 0, wrong: 0, no_verdict: 0}, nm = id => (st.names || {})[id] || names[id] || id;
+    Object.keys(b.vendors).forEach(id => { const r = (st.vendors || {})[id]; if (r) for (const k in p) p[k] += r[k] || 0; });   // only the APIs asked both ways
     document.getElementById("vsSum").innerHTML = `One plain call: <b>${num(t.right)} right, ${num(t.wrong)} wrong, ${num(t.no_answer)} no answer.</b> PROOF race: <b>${num(p.right)} right, ${num(p.wrong)} wrong, ${num(p.no_verdict)} no verdict.</b>`;
     const head = ["API", "Plain call right", "Wrong", "No answer", "PROOF right", "Wrong", "No verdict"];
     const line = (label, a, c) => rowOf(6, label, cell("Plain call right", a.right) + cell("Plain call wrong", a.wrong, a.wrong ? "bad" : "zero") + cell("Plain call no answer", a.no_answer)

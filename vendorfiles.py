@@ -130,16 +130,22 @@ def listed(vendors):
 _ENV = re.compile(r"""(os\.environ\s*\[\s*|os\.environ\.get\s*\(\s*|os\.getenv\s*\(\s*)(["'])PROOF_RUN_KEY\2""")
 
 
+def public_addresses(text, vendors, relay=RELAY):
+    """The text with every relay address written as the API's real address."""
+    pairs = [(d["route"], d["public_base"]) for v in vendors.values() for d in v["relay"]]
+    for route, public in sorted(pairs, key=lambda p: -len(p[0])):
+        for host in (relay, "{relay}", relay.replace("127.0.0.1", "localhost")):
+            rx = re.compile(re.escape(f"{host}/{route}") + r"(?![A-Za-z0-9_-])")
+            text = rx.sub(lambda _m, p=public: p, text)
+    return text
+
+
 def your_version(code, vendors, vendor_id, relay=RELAY):
     """The code as a visitor would paste it on their own machine: every relay address goes back to the
     API's real address and the run key goes back to the key's usual environment variable."""
     if not code:
         return code or ""
-    pairs = [(d["route"], d["public_base"]) for v in vendors.values() for d in v["relay"]]
-    for route, public in sorted(pairs, key=lambda p: -len(p[0])):
-        for host in (relay, "{relay}", relay.replace("127.0.0.1", "localhost")):
-            rx = re.compile(re.escape(f"{host}/{route}") + r"(?![A-Za-z0-9_-])")
-            code = rx.sub(lambda _m, p=public: p, code)
+    code = public_addresses(code, vendors, relay)
     key = next((d["key_env"] for d in (vendors.get(vendor_id) or {}).get("relay", []) if d["key_env"]), "")
     if key:
         code = _ENV.sub(lambda m: f"{m.group(1)}{m.group(2)}{key}{m.group(2)}", code)

@@ -198,15 +198,15 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     <div class="board" role="table" aria-label="Benchmark results" id="board"></div>
     <div class="race-bars" id="bars"></div>
     <p class="fine" id="resFine"></p>
+    <div class="sub vs-open" id="vsBlock" hidden>
+      <h3 id="vsTitle">One plain call, against a race</h3>
+      <p class="sum" id="vsSum"></p>
+      <ul class="misses" id="vsMisses" aria-label="Questions the plain call got wrong"></ul>
+      <div class="board" role="table" aria-label="One plain call against a PROOF race" id="vsBoard"></div>
+      <p class="fine" id="vsFine"></p>
+    </div>
     <details class="more" id="moreChecks">
       <summary>More checks</summary>
-      <div class="sub" id="vsBlock" hidden>
-        <h3>One plain call, against a race</h3>
-        <p class="sum" id="vsSum"></p>
-        <div class="board" role="table" aria-label="One plain call against a PROOF race" id="vsBoard"></div>
-        <ul class="misses" id="vsMisses" aria-label="Questions the plain call got wrong"></ul>
-        <p class="fine" id="vsFine"></p>
-      </div>
       <div class="sub" id="slowBlock" hidden>
         <h3>The slow runner, checked</h3>
         <p class="sum" id="slowSum"></p>
@@ -250,7 +250,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     <div class="link">calls 127.0.0.1 only</div>
     <div class="box"><b>Key relay</b>Swaps in the real key, forwards a short list of calls to that API, refuses writes.</div>
     <div class="link">HTTPS</div>
-    <div class="box"><b>The live API</b>Fireworks AI, GitHub or Hugging Face. The answer is whatever it really does today.</div>
+    <div class="box"><b>The live API</b>The API you asked about, not its docs. The answer is whatever it really does today.</div>
   </div>
 </div></section>
 
@@ -345,14 +345,15 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     if (!t) return;
     const p = {right: 0, wrong: 0, no_verdict: 0}, nm = id => (st.names || {})[id] || names[id] || id;
     Object.keys(b.vendors).forEach(id => { const r = (st.vendors || {})[id]; if (r) for (const k in p) p[k] += r[k] || 0; });   // only the APIs asked both ways
-    document.getElementById("vsSum").innerHTML = `One plain call: <b>${num(t.right)} right, ${num(t.wrong)} wrong, ${num(t.no_answer)} no answer.</b> PROOF race: <b>${num(p.right)} right, ${num(p.wrong)} wrong, ${num(p.no_verdict)} no verdict.</b>`;
+    document.getElementById("vsTitle").textContent = `The same AI without running code: ${num(t.wrong)} wrong. PROOF: ${num(p.wrong)} wrong.`;
+    document.getElementById("vsSum").innerHTML = `Same ${num(t.right + t.wrong + t.no_answer)} questions, same model router. A wrong answer looks just like a right one until your code fails, so PROOF runs the code first. <b>When it is not sure, it says so (${num(p.no_verdict)} times here).</b>`;
     const head = ["API", "Plain call right", "Wrong", "No answer", "PROOF right", "Wrong", "No verdict"];
     const line = (label, a, c) => rowOf(6, label, cell("Plain call right", a.right) + cell("Plain call wrong", a.wrong, a.wrong ? "bad" : "zero") + cell("Plain call no answer", a.no_answer)
       + cell("PROOF right", c.right) + cell("PROOF wrong", c.wrong, c.wrong ? "bad" : "zero") + cell("PROOF no verdict", c.no_verdict));
     document.getElementById("vsBoard").innerHTML = `<div class="board-row th" role="row" style="--cols:6">${head.map(h => `<span role="columnheader">${h}</span>`).join("")}</div>`
       + Object.entries(b.vendors).map(([id, v]) => line(esc(nm(id)), v, (st.vendors || {})[id] || {right: 0, wrong: 0, no_verdict: 0})).join("")
       + line("All", t, p);
-    document.getElementById("vsMisses").innerHTML = (b.wrong || []).map(w => `<li><span class="mq">${esc(w.question)}<small>The plain call said ${esc(String(w.said).toUpperCase())}. The answer key says ${esc(String(w.known).toUpperCase())}.${w.reason ? " It added: " + esc(w.reason) : ""}</small></span>${w.race_id ? `<a href="/p/${esc(w.race_id)}">Open the race →</a>` : ""}</li>`).join("");
+    document.getElementById("vsMisses").innerHTML = (b.wrong || []).map(w => `<li><span class="mq">${esc(w.question)}<small>The plain call said ${esc(String(w.said).toUpperCase())}. ${w.known === "blocked" ? "Run for real, the API refused this key." : `The answer key says ${esc(String(w.known).toUpperCase())}.`}${w.reason ? " It added: " + esc(w.reason) : ""}</small></span>${w.race_id ? `<a href="/p/${esc(w.race_id)}">Open the race →</a>` : ""}</li>`).join("");
     document.getElementById("vsFine").textContent = `Both are scored on the same ${num(t.right + t.wrong + t.no_answer)} questions with a known answer. The plain call is one reply from the same model router with no code run; each answer is kept in bench/baseline.json.`;
     document.getElementById("vsBlock").hidden = false;
   }

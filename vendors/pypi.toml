@@ -1,0 +1,41 @@
+id = 'pypi'
+name = 'PyPI'
+listed = true
+docs_url = 'https://docs.pypi.org/api/'
+
+facts = '''
+Read-only PyPI (Python Package Index) API. Base URL: {relay}/pypi (use it exactly where https://pypi.org would go). Endpoints that work: GET {relay}/pypi/pypi/<project>/json (latest release info, requires_dist, requires_python, file list with sha256 digests, sizes and upload times, vulnerabilities), GET {relay}/pypi/pypi/<project>/<version>/json (one release), GET {relay}/pypi/simple/<project>/ with "Accept: application/vnd.pypi.simple.v1+json" (every version and file, with yanked flags and hashes), and GET {relay}/pypi/integrity/<project>/<version>/<filename>/provenance (attestations). Note that the path really has pypi twice for the JSON API: the first is the relay door, the second is PyPI's own path. Keep the trailing slash on /simple/<project>/ and use lower-case project names with hyphens, or PyPI answers with a redirect. The real service needs no key, but this relay does: on every request send the header "Authorization": "Bearer " + os.environ["PROOF_RUN_KEY"]. Use well-known PUBLIC projects as test data (e.g. requests, numpy, django, flask, urllib3, sampleproject). Uploading, the full /simple/ index, account pages, the website's search page and XML-RPC are refused by the relay, so never attempt them; if proving the claim would need them, that is not evidence of a missing feature. The sandbox has no other network access and allows 20 calls per run; a 401, 403 or 429 that comes from the relay itself (its JSON body has an "error" field starting with "[proof-relay]") says nothing about PyPI: never answer VERDICT: NO because of it. If PyPI itself refuses because no account is signed in, answer VERDICT: BLOCKED with the server's exact words, not NO.
+'''
+
+styles = [
+  'raw REST with the requests library',
+  'raw REST with httpx and explicit field checks',
+  'the most direct REST endpoint, minimal code',
+  'requests with a Session and a check on a second, different project',
+  'httpx, minimal code',
+  'the Python standard library (urllib.request), minimal code',
+]
+
+examples = [
+  'Can I tell from the JSON API which Python versions a release supports?',
+  'Can I see which releases of a project were yanked?',
+]
+
+issue_repos = ['pypa/pip', 'pypa/packaging.python.org']
+issue_own_repos = ['pypi/warehouse']
+issue_terms = ['json api', 'simple api', 'pypi.org/pypi']
+
+[[relay]]
+base = 'https://pypi.org'
+
+[[relay.allow]]
+methods = ['GET', 'HEAD']
+path = '^pypi/[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9.!+_-]*)?/json$'
+
+[[relay.allow]]
+methods = ['GET', 'HEAD']
+path = '^simple/[A-Za-z0-9][A-Za-z0-9._-]*/?$'
+
+[[relay.allow]]
+methods = ['GET', 'HEAD']
+path = '^integrity/[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9.!+_-]*/[A-Za-z0-9][A-Za-z0-9.!+_-]*/provenance$'

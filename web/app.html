@@ -19,8 +19,9 @@ textarea{width:100%;min-height:118px;resize:vertical;border:2px solid var(--rule
 textarea:focus{border-color:var(--ink);outline:none}
 textarea:focus-visible{box-shadow:0 0 0 3px var(--yellow),0 0 0 5px var(--ink)}
 .count{font:11.5px var(--mono);color:var(--muted);text-align:right;margin-top:4px}
-.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;background:var(--paper-2);border-radius:var(--r-m);padding:4px;margin:0 0 18px}
-.seg label{position:relative}
+.seg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;background:var(--paper-2);border-radius:var(--r-m);padding:4px;margin:0 0 18px}
+.seg label{position:relative;grid-column:span 2}
+.seg label:nth-child(4):nth-last-child(2),.seg label:nth-child(5):last-child{grid-column:span 3}
 .seg input{position:absolute;opacity:0;inset:0;cursor:pointer}
 .seg span{display:flex;align-items:center;justify-content:center;min-height:44px;text-align:center;border-radius:9px;font:700 14.5px/1.2 var(--display);color:var(--muted);transition:background-color .15s var(--ease),color .15s var(--ease),box-shadow .15s var(--ease)}
 .seg input:checked + span{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12),0 0 0 1px var(--rule)}
@@ -173,7 +174,7 @@ body.proofmode .race #stage{order:2;margin-top:26px}
       <div class="count"><span id="n">0</span> / 400</div>
       <button class="btn btn-red" id="go" type="submit">Start the race <span class="arrow" aria-hidden="true">→</span></button>
       <p class="msg" id="msg" role="status"></p>
-      <div class="examples"><span class="lbl">Real questions from GitHub issues</span><ul id="ex"></ul></div>
+      <div class="examples"><span class="lbl">Questions to try</span><ul id="ex"></ul></div>
       <p class="safe">Code runs in a sealed sandbox with no internet. Your question and its result are saved. Short, plain questions also appear in the visitors' list below.</p>
     </form>
 

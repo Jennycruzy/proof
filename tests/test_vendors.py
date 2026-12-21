@@ -45,7 +45,7 @@ def test_the_real_vendor_files_load_and_are_listed():
     assert v["fireworks"]["listed"] and v["github"]["listed"] and v["huggingface"]["listed"]
     assert "{relay}" not in v["fireworks"]["facts"] and "127.0.0.1:8781" in v["fireworks"]["facts"]
     routes = vendorfiles.routes(v)
-    assert set(routes) == {"fireworks", "github", "github-graphql", "huggingface"}
+    assert set(routes) == {"fireworks", "github", "github-graphql", "huggingface", "npm", "npm-downloads", "pypi"}
 
 
 async def test_a_new_vendor_file_is_picked_up_by_relay_and_engine_without_code_changes(folder, monkeypatch):

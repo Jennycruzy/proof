@@ -152,10 +152,10 @@ def test_listed_keeps_only_the_switched_on_apis(tmp_path):
 
 # ---- the files that ship
 
-def test_every_shipped_file_has_a_credential_variable_and_https_addresses():
+def test_every_shipped_file_names_its_credential_unless_the_api_needs_none():
     for vid, v in V.items():
         for d in v["relay"]:
-            assert d["key_env"] and d["base"].startswith("https://") and d["public_base"] == d["base"], vid
+            assert bool(d["key_env"]) == (vid not in ("npm", "pypi")) and d["base"].startswith("https://") and d["public_base"] == d["base"], vid
 
 
 def test_every_listed_api_ships_examples_and_enough_styles_for_six_runners():
@@ -224,10 +224,10 @@ def test_an_unknown_vendor_id_maps_addresses_but_leaves_the_key_alone():
     assert "https://api.github.com/zen" in out and 'os.environ["PROOF_RUN_KEY"]' in out
 
 
-def test_an_api_with_no_credential_variable_keeps_the_run_key_name(tmp_path):
+def test_an_api_with_no_credential_variable_sends_no_key_in_copied_code(tmp_path):
     (tmp_path / "a.toml").write_text(toml())
     vs = vendorfiles.load(tmp_path)
-    assert mine('k=os.environ["PROOF_RUN_KEY"]', "acme", vs) == 'k=os.environ["PROOF_RUN_KEY"]'
+    assert mine('k=os.environ["PROOF_RUN_KEY"]', "acme", vs) == 'k=""'
 
 
 def test_an_api_with_its_own_public_address_maps_to_that(tmp_path):

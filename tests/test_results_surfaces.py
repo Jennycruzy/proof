@@ -33,7 +33,8 @@ async def test_answers_of_an_api_that_is_not_listed_stay_out_of_the_answer_key(f
 async def test_the_answer_key_names_every_listed_api(fresh, key):
     async with client() as c:
         d = (await c.get("/api/answers")).json()
-    assert d["vendors"] == {"fireworks": "Fireworks AI", "github": "GitHub API", "huggingface": "Hugging Face Hub"}
+    assert d["vendors"] == {"fireworks": "Fireworks AI", "github": "GitHub API", "huggingface": "Hugging Face Hub",
+                                "npm": "npm registry", "pypi": "PyPI"}
 
 
 async def test_switching_an_api_on_adds_its_answers_and_its_name_by_itself(fresh, key, monkeypatch):
@@ -68,7 +69,7 @@ async def test_the_statistics_pass_the_plain_call_and_slow_check_blocks_through(
 
 async def test_the_vendor_list_for_the_pages_has_only_listed_apis(fresh):
     async with client() as c:
-        assert [v["id"] for v in (await c.get("/api/vendors")).json()] == ["fireworks", "github", "huggingface"]
+        assert [v["id"] for v in (await c.get("/api/vendors")).json()] == ["fireworks", "github", "huggingface", "npm", "pypi"]
 
 
 def test_no_page_hard_codes_the_name_of_an_api():

@@ -10,10 +10,11 @@ No account, no key, nothing to install.
 
 | Claim | Check it here | What you should see |
 |---|---|---|
-| It answers a new question in seconds | [Ask your own](https://askproof.vercel.app/app) about the GitHub, Hugging Face or Fireworks API | A race, then a verdict with the code that ran; usually about five seconds |
+| It answers a new question in seconds | [Ask your own](https://askproof.vercel.app/app) about the GitHub, Hugging Face, npm, PyPI or Fireworks API | A race, then a verdict with the code that ran; usually about five seconds |
 | A **Proven** answer is real | [This proof](https://askproof.vercel.app/p/1c21ae606f27), then<br>`curl -s https://api.github.com/repos/cli/cli/pulls/1/files` | GitHub itself returns the same file, `command/pr.go`, with 82 lines added and 0 removed |
 | A **Not supported** answer is real | [This proof](https://askproof.vercel.app/p/b9b5cc8fe651), then<br>`curl -s "https://api.github.com/search/repositories?q=cli&per_page=100&page=11"` | GitHub itself refuses to go past the first 1,000 search results |
 | 62 scored test questions: 60 right, 0 wrong, 2 no verdict | [The answer key](https://askproof.vercel.app/answers) | Every test question, its known answer, the source and the race that answered it |
+| Running the code matters: the same AI without it got 4 of 47 wrong, PROOF got 0 | [The four questions](#the-same-ai-without-running-code) | Each question, what the plain call said, the known answer and the race |
 | It runs on Fireworks Nexus | [The Nexus table](#how-proof-uses-fireworks-nexus), or any live race | The model and its tokens a second on every runner's row |
 
 ![The landing page: a recorded race with six runners, the model and tokens a second on every row, and the peak speed](docs/landing.png)
@@ -86,19 +87,11 @@ Real questions from GitHub issues about the listed APIs are raced and scored aga
 
 The key marks a question "blocked" when the API refuses the key or plan the checks run on, so "Not on this key" is right there and is counted under "right" too; "unclear" is shown but never scored. "Within 8 s" counts right answers that arrived within eight seconds; "slow within 8 s" the same at 100 tokens a second.
 
-## One plain call, against a race
+## The same AI without running code
 
-A race costs far more than one model call, so does it buy anything? The same model router was asked the 47 scored Fireworks and GitHub questions once each, as a plain call with no code run, scored on the same key (`scripts/baseline.py` asks, `scripts/score.py --baseline` scores; replies in `bench/baseline.json`).
+**It got 4 answers wrong. PROOF got 0 wrong.** A wrong answer looks just like a right one until your code fails, which is what a race is for. The same model router was asked the 47 scored Fireworks and GitHub questions once each, as a plain call with no code run, scored on the same key (`scripts/baseline.py` asks, `scripts/score.py --baseline` scores; replies in `bench/baseline.json`).
 
 ![The plain call against a race, on the landing page](docs/baseline.png)
-
-| API | plain call right | wrong | no answer | PROOF right | wrong | no verdict |
-|---|---:|---:|---:|---:|---:|---:|
-| Fireworks AI | 22 | 4 | 1 | 26 | 0 | 1 |
-| GitHub API | 20 | 0 | 0 | 19 | 0 | 1 |
-| all | 42 | 4 | 1 | 45 | 0 | 2 |
-
-One plain call: 42 right, 4 wrong, 1 no answer. PROOF race: 45 right, 0 wrong, 2 no verdict. Same 47 scored questions, same answer key.
 
 The plain call was wrong on these questions:
 
@@ -110,6 +103,12 @@ The plain call was wrong on these questions:
 | Can I rerank search results with a Fireworks reranker? | yes | blocked | [open](https://askproof.vercel.app/p/bf5798b2e254) |
 
 Twice the model said a documented feature does not exist; twice it said a feature works on a key where the API refuses it. A race finds the first kind by calling the API and the second by reading the refusal.
+
+| API | plain call right | wrong | no answer | PROOF right | wrong | no verdict |
+|---|---:|---:|---:|---:|---:|---:|
+| Fireworks AI | 22 | 4 | 1 | 26 | 0 | 1 |
+| GitHub API | 20 | 0 | 0 | 19 | 0 | 1 |
+| all | 42 | 4 | 1 | 45 | 0 | 2 |
 
 ## Is the slow runner honest?
 
@@ -223,6 +222,8 @@ methods = ['GET', 'HEAD']
 path = '^api/(models|datasets|spaces)(/.*)?$'
 ```
 
+`vendors/npm.toml` and `vendors/pypi.toml` were added the same way. Those two APIs need no key, so their files name none, the relay sends none, and the code you copy has no sign-in line.
+
 The relay refuses every call the file does not allow; every key is documented at the top of `vendorfiles.py`. A file with `listed = false` is refused by the race endpoint and left out of every list until it is switched on; pages read API names from these files.
 
 ## Morning queue and nightly re-race
@@ -234,7 +235,7 @@ The relay refuses every call the file does not allow; every key is documented at
 ## What an answer covers
 
 - **This key, on that day.** A verdict is what the live API did for PROOF's key when the race ran. Each page shows its date, and a refusal about the key or plan is stamped **Not on this key**, never **Not supported**.
-- **Reading, not changing.** Runners make model calls on Fireworks and read public data on GitHub and the Hugging Face Hub. The relay refuses calls that would create, change or delete anything.
+- **Reading, not changing.** Runners make model calls on Fireworks and read public data on GitHub, the Hugging Face Hub, npm and PyPI. The relay refuses calls that would create, change or delete anything.
 - **Two runners have to agree.** When they do not, the page says "No verdict yet" and gives the closest script.
 
 ## Run it yourself

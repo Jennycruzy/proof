@@ -20,7 +20,8 @@ A vendor file has these keys:
     route     first path segment on the relay, e.g. /github-graphql
     base      the real URL the relay forwards to
     key_env   environment variable holding the real credential (added by the relay, never given to a script);
-              proof pages show it as the name of the key in code people copy
+              proof pages show it as the name of the key in code people copy; leave it out for an API
+              that needs no key, and copied code then sends none
     public_base  the address people use in their own code for this door (defaults to base)
     graphql   true when the body must be one read-only GraphQL query
 
@@ -164,6 +165,18 @@ def tried_line(text, vendors, relay=RELAY):
                              evidence_line(text, vendors, relay))
 
 
+_BEARER_PAIR = re.compile(r"""(["'])Authorization\1\s*:\s*(?:f(["'])Bearer \{[^{}\n]*?PROOF_RUN_KEY[^{}\n]*?\}\2|"""
+                          r"""(["'])Bearer \3\s*\+\s*os\.(?:environ\s*\[\s*(["'])PROOF_RUN_KEY\4\s*\]|"""
+                          r"""(?:environ\.get|getenv)\s*\(\s*(["'])PROOF_RUN_KEY\5\s*\)))\s*,?\s*""")
+_ENV_READ = re.compile(r"""os\.(?:environ\s*\[\s*(["'])PROOF_RUN_KEY\1\s*\]|"""
+                       r"""(?:environ\.get|getenv)\s*\(\s*(["'])PROOF_RUN_KEY\2\s*(?:,[^()\n]*)?\))""")
+
+
+def _without_key(code):
+    """For an API that needs no key: the sign-in header goes, and any other read of the run key is an empty string."""
+    return _ENV_READ.sub('""', _BEARER_PAIR.sub("", code))
+
+
 def your_version(code, vendors, vendor_id, relay=RELAY):
     """The code as a visitor would paste it on their own machine: every relay address goes back to the
     API's real address and the run key goes back to the key's usual environment variable."""
@@ -174,4 +187,6 @@ def your_version(code, vendors, vendor_id, relay=RELAY):
     if key:
         code = _ENV.sub(lambda m: f"{m.group(1)}{m.group(2)}{key}{m.group(2)}", code)
         code = re.sub(r"\bPROOF_RUN_KEY\b", key, code)
+    elif vendor_id in vendors:
+        code = _without_key(code)
     return code

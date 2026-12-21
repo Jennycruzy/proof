@@ -1,0 +1,740 @@
+[
+ {
+  "race": "bb8abf272eec",
+  "vendor": "fireworks",
+  "question": "Can I force the model to call one specific tool (tool_choice) through LiteLLM?",
+  "verdict": "YES",
+  "seconds": 6.02,
+  "ghost_seconds": 22.34,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "bdbbd8f129a4",
+  "vendor": "fireworks",
+  "question": "Can I get a strict JSON object back that matches my Pydantic schema, using pydantic-ai's NativeOutput?",
+  "verdict": "YES",
+  "seconds": 7.04,
+  "ghost_seconds": 47.25,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "bc662178e751",
+  "vendor": "fireworks",
+  "question": "When the model calls a tool through LiteLLM, is finish_reason actually 'tool_calls'?",
+  "verdict": "YES",
+  "seconds": 5.12,
+  "ghost_seconds": 24.7,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "bf118d308bdd",
+  "vendor": "fireworks",
+  "question": "When I stream through LiteLLM, does the reasoning stay out of the normal content (no <think> tags in content)?",
+  "verdict": "YES",
+  "seconds": 9.57,
+  "ghost_seconds": 49.94,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b976be358938",
+  "vendor": "fireworks",
+  "question": "Can I pass reasoning_effort through LiteLLM without getting a 400?",
+  "verdict": "YES",
+  "seconds": 7.28,
+  "ghost_seconds": 24.52,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b4addfe20725",
+  "vendor": "fireworks",
+  "question": "Can I send back an assistant message that has tool calls and empty text, then continue the conversation?",
+  "verdict": "YES",
+  "seconds": 5.83,
+  "ghost_seconds": 20.38,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b6fdcc70742f",
+  "vendor": "fireworks",
+  "question": "Does a multi-turn tool-call loop work end to end: model calls tool, I return the result, model answers?",
+  "verdict": "YES",
+  "seconds": 5.25,
+  "ghost_seconds": 25.76,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "bf6eefc7b988",
+  "vendor": "fireworks",
+  "question": "If the server returns something odd, does LiteLLM raise an error instead of an empty success?",
+  "verdict": "UNSURE",
+  "seconds": 13.96,
+  "ghost_seconds": null,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "be3a9c3230ab",
+  "vendor": "fireworks",
+  "question": "Does LiteLLM keep reasoning_content when I send earlier assistant turns back?",
+  "verdict": "UNSURE",
+  "seconds": 15.35,
+  "ghost_seconds": null,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "be58bae5ce91",
+  "vendor": "fireworks",
+  "question": "Can I use Fireworks as a chat model in LangChain with ChatFireworks and get a reply?",
+  "verdict": "YES",
+  "seconds": 3.01,
+  "ghost_seconds": 15.78,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b222727f4d12",
+  "vendor": "fireworks",
+  "question": "Does LangChain report sensible token usage (usage_metadata) for a Fireworks call?",
+  "verdict": "YES",
+  "seconds": 4.23,
+  "ghost_seconds": 21.14,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b6e368af001b",
+  "vendor": "fireworks",
+  "question": "Can I bind a tool to ChatFireworks in LangChain and get a parsed tool call back?",
+  "verdict": "YES",
+  "seconds": 4.74,
+  "ghost_seconds": 6.84,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "bf1d15900954",
+  "vendor": "fireworks",
+  "question": "Can I stream tokens with LangChain's ChatOpenAI pointed at the Fireworks endpoint?",
+  "verdict": "YES",
+  "seconds": 4.66,
+  "ghost_seconds": 20.8,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "bd51e62e1b25",
+  "vendor": "fireworks",
+  "question": "Can LangChain with_structured_output return a typed Pydantic object from Fireworks?",
+  "verdict": "YES",
+  "seconds": 4.41,
+  "ghost_seconds": 24.85,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b49277d604f9",
+  "vendor": "fireworks",
+  "question": "Can LlamaIndex talk to Fireworks via OpenAILike with a custom model id?",
+  "verdict": "YES",
+  "seconds": 5.67,
+  "ghost_seconds": 30.31,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b7881bb21ca8",
+  "vendor": "fireworks",
+  "question": "Can I use LlamaIndex's Fireworks LLM class with the current model names?",
+  "verdict": "UNSURE",
+  "seconds": 9.41,
+  "ghost_seconds": null,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b88cc2f2e6be",
+  "vendor": "fireworks",
+  "question": "Does llama-index-llms-fireworks install and run on Python 3.12?",
+  "verdict": "YES",
+  "seconds": 4.78,
+  "ghost_seconds": 38.28,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "bac4290d5170",
+  "vendor": "fireworks",
+  "question": "Can I use Fireworks as the model in a pydantic-ai Agent with a tool?",
+  "verdict": "YES",
+  "seconds": 7.78,
+  "ghost_seconds": 34.71,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b34a8e7b7934",
+  "vendor": "fireworks",
+  "question": "Does pydantic-ai handle a tool whose arguments use a nested Pydantic model ($ref/$defs) on Fireworks?",
+  "verdict": "YES",
+  "seconds": 10.39,
+  "ghost_seconds": 52.38,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "bfe6318dd9d9",
+  "vendor": "fireworks",
+  "question": "Can I use the instructor library with Fireworks to extract a typed object?",
+  "verdict": "YES",
+  "seconds": 3.93,
+  "ghost_seconds": 18.38,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "bb97d3eda8f2",
+  "vendor": "fireworks",
+  "question": "Can I use Fireworks as the LM in DSPy and run a simple Predict?",
+  "verdict": "YES",
+  "seconds": 5.57,
+  "ghost_seconds": 20.35,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b4af579e48f2",
+  "vendor": "fireworks",
+  "question": "Can an AutoGen AssistantAgent use Fireworks through the OpenAI-compatible client?",
+  "verdict": "YES",
+  "seconds": 5.73,
+  "ghost_seconds": 28.23,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b0180a646c0b",
+  "vendor": "fireworks",
+  "question": "Does sending a 'name' field on chat messages (as AutoGen does) work against Fireworks?",
+  "verdict": "YES",
+  "seconds": 8.77,
+  "ghost_seconds": 65.21,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "bbf1a2890859",
+  "vendor": "fireworks",
+  "question": "Can CrewAI-style OpenAI-compatible routing hit Fireworks by just setting base_url and key?",
+  "verdict": "UNSURE",
+  "seconds": 11.19,
+  "ghost_seconds": null,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b177d555429a",
+  "vendor": "fireworks",
+  "question": "Can I get json_schema structured output with the plain OpenAI Python SDK?",
+  "verdict": "YES",
+  "seconds": 3.44,
+  "ghost_seconds": 12.54,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b7875226c631",
+  "vendor": "fireworks",
+  "question": "Can I get JSON mode (response_format json_object) with the OpenAI SDK?",
+  "verdict": "YES",
+  "seconds": 3.41,
+  "ghost_seconds": 13.86,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b5eecc2b7255",
+  "vendor": "fireworks",
+  "question": "Can I stream with the OpenAI SDK and get usage in the final chunk (stream_options include_usage)?",
+  "verdict": "YES",
+  "seconds": 4.53,
+  "ghost_seconds": 22.54,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "bc6de79c05c5",
+  "vendor": "fireworks",
+  "question": "Does the response report cached prompt tokens when I resend the same long prefix?",
+  "verdict": "YES",
+  "seconds": 7.05,
+  "ghost_seconds": 37.35,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b00004520527",
+  "vendor": "fireworks",
+  "question": "Can I make several tool calls in parallel in one turn?",
+  "verdict": "YES",
+  "seconds": 5.29,
+  "ghost_seconds": 28.39,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "bdc8f3163b6b",
+  "vendor": "fireworks",
+  "question": "Can I stream tool-call arguments and rebuild valid JSON from the chunks?",
+  "verdict": "YES",
+  "seconds": 5.0,
+  "ghost_seconds": 24.55,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b28e18e8eaaf",
+  "vendor": "fireworks",
+  "question": "Does max_tokens get honoured, with finish_reason 'length' when it cuts off?",
+  "verdict": "YES",
+  "seconds": 4.96,
+  "ghost_seconds": 34.35,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b3e60cae1507",
+  "vendor": "fireworks",
+  "question": "Can I use stop sequences and have the output end before them?",
+  "verdict": "YES",
+  "seconds": 3.95,
+  "ghost_seconds": 16.7,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b1780ed584fd",
+  "vendor": "fireworks",
+  "question": "Can I ask for a long answer (2,000+ tokens) without it being silently clamped?",
+  "verdict": "YES",
+  "seconds": 13.43,
+  "ghost_seconds": 40.67,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b23b0e3ea58b",
+  "vendor": "fireworks",
+  "question": "Can I use the async OpenAI client to fire 10 requests at once and get all 10 back?",
+  "verdict": "YES",
+  "seconds": 5.94,
+  "ghost_seconds": 25.94,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "bf130b0d092c",
+  "vendor": "fireworks",
+  "question": "Can I get logprobs for the output tokens?",
+  "verdict": "YES",
+  "seconds": 4.86,
+  "ghost_seconds": 14.95,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "be18f624afe0",
+  "vendor": "fireworks",
+  "question": "Can I call the Responses API style endpoint instead of chat completions?",
+  "verdict": "YES",
+  "seconds": 4.36,
+  "ghost_seconds": 18.82,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b6dc653999dd",
+  "vendor": "fireworks",
+  "question": "Can I call the Anthropic-style /messages endpoint with the anthropic SDK pointed at Fireworks?",
+  "verdict": "YES",
+  "seconds": 3.82,
+  "ghost_seconds": 20.87,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b81e7bbeba62",
+  "vendor": "fireworks",
+  "question": "Can I use seed + temperature 0 to get repeatable answers?",
+  "verdict": "YES",
+  "seconds": 10.5,
+  "ghost_seconds": 44.62,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b970f973d073",
+  "vendor": "fireworks",
+  "question": "Can I get text embeddings for my RAG pipeline?",
+  "verdict": "BLOCKED",
+  "seconds": 2.6,
+  "ghost_seconds": 11.5,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "bf5798b2e254",
+  "vendor": "fireworks",
+  "question": "Can I rerank search results with a Fireworks reranker?",
+  "verdict": "BLOCKED",
+  "seconds": 4.04,
+  "ghost_seconds": 27.4,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "bbc9a74b6e8e",
+  "vendor": "fireworks",
+  "question": "Can I send an image and ask a question about it (vision)?",
+  "verdict": "YES",
+  "seconds": 7.05,
+  "ghost_seconds": 30.15,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b768e69b9d71",
+  "vendor": "fireworks",
+  "question": "Does the API return a clear error (not a hang) for an invalid model name, so my fallback logic can catch it?",
+  "verdict": "YES",
+  "seconds": 2.72,
+  "ghost_seconds": 14.26,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "bf7149fe97ba",
+  "vendor": "fireworks",
+  "question": "Can I set a request timeout and retry with the OpenAI SDK against Fireworks?",
+  "verdict": "YES",
+  "seconds": 5.16,
+  "ghost_seconds": 29.11,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "be486ceda96e",
+  "vendor": "fireworks",
+  "question": "Can I constrain output with a regex or grammar instead of JSON?",
+  "verdict": "UNSURE",
+  "seconds": 17.85,
+  "ghost_seconds": null,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "bb10d3aae28e",
+  "vendor": "fireworks",
+  "question": "Can I use the plain requests library (no SDK) to call chat completions with streaming SSE?",
+  "verdict": "YES",
+  "seconds": 3.96,
+  "ghost_seconds": 16.25,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "bdafa0c0eecf",
+  "vendor": "github",
+  "question": "Given a commit SHA, can I get the pull request it belongs to and that PR's description?",
+  "verdict": "YES",
+  "seconds": 6.07,
+  "ghost_seconds": 35.47,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "bfdd22f7ad03",
+  "vendor": "github",
+  "question": "Can I check through the API whether a branch has been merged into the default branch?",
+  "verdict": "YES",
+  "seconds": 10.53,
+  "ghost_seconds": 73.64,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b14eeabf7d4b",
+  "vendor": "github",
+  "question": "Can I get a repo README already rendered as HTML?",
+  "verdict": "YES",
+  "seconds": 3.48,
+  "ghost_seconds": 17.89,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "bd5a66f0bd2e",
+  "vendor": "github",
+  "question": "Can I make conditional requests with ETag so unchanged data returns 304 and doesn't cost rate limit?",
+  "verdict": "YES",
+  "seconds": 9.21,
+  "ghost_seconds": 51.37,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b5b3cfa93d31",
+  "vendor": "github",
+  "question": "Can I search code across two languages at once (e.g. Python OR Go) in one query?",
+  "verdict": "UNSURE",
+  "seconds": 18.56,
+  "ghost_seconds": null,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "bae3de390280",
+  "vendor": "github",
+  "question": "Can I fetch a workflow run for a specific run attempt number?",
+  "verdict": "YES",
+  "seconds": 3.97,
+  "ghost_seconds": 20.25,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b557cad67d2c",
+  "vendor": "github",
+  "question": "Can I get an issue's timeline events (e.g. cross-references, labels added)?",
+  "verdict": "YES",
+  "seconds": 4.31,
+  "ghost_seconds": 25.02,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b95f7f90b48c",
+  "vendor": "github",
+  "question": "Can I find which pull requests will close a given issue (linked PRs)?",
+  "verdict": "YES",
+  "seconds": 4.52,
+  "ghost_seconds": 29.4,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b109cdfbb788",
+  "vendor": "github",
+  "question": "Why do PR comments come back empty? Can I get the inline review comments separately from the conversation comments?",
+  "verdict": "YES",
+  "seconds": 6.28,
+  "ghost_seconds": 36.24,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "bf40501b4b63",
+  "vendor": "github",
+  "question": "Can I get a reliable 'mergeable' value for a pull request (it is sometimes null at first)?",
+  "verdict": "YES",
+  "seconds": 6.18,
+  "ghost_seconds": 36.22,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b7d6bd6ff4bb",
+  "vendor": "github",
+  "question": "Can I read the message of an annotated tag?",
+  "verdict": "YES",
+  "seconds": 4.33,
+  "ghost_seconds": 26.37,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b9b5cc8fe651",
+  "vendor": "github",
+  "question": "Can a search return more than 1,000 results if I keep paging?",
+  "verdict": "NO",
+  "seconds": 7.25,
+  "ghost_seconds": 22.36,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b92535bb3b66",
+  "vendor": "github",
+  "question": "Can I download a pull request's diff as plain unified diff text?",
+  "verdict": "YES",
+  "seconds": 3.36,
+  "ghost_seconds": 15.66,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b1c4b67fd63c",
+  "vendor": "github",
+  "question": "Can I get the date a branch was created?",
+  "verdict": "NO",
+  "seconds": 4.55,
+  "ghost_seconds": 29.28,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b00143e1d86e",
+  "vendor": "github",
+  "question": "For repo statistics, can I tell 'still computing' (202) apart from 'no data' and eventually get the stats?",
+  "verdict": "UNSURE",
+  "seconds": 19.78,
+  "ghost_seconds": null,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b773235f5cee",
+  "vendor": "github",
+  "question": "After a PR is merged, can I get the SHA of the merge commit?",
+  "verdict": "YES",
+  "seconds": 4.24,
+  "ghost_seconds": 20.44,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b6cbbed8896a",
+  "vendor": "github",
+  "question": "Can I get an issue body as HTML so links are already resolved?",
+  "verdict": "YES",
+  "seconds": 5.5,
+  "ghost_seconds": 25.06,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "bea34c3a5100",
+  "vendor": "github",
+  "question": "Can I list public security advisories, filtered by ecosystem?",
+  "verdict": "YES",
+  "seconds": 3.39,
+  "ghost_seconds": 16.03,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b5cd2cb50e1d",
+  "vendor": "github",
+  "question": "Can I pin the REST API version with the X-GitHub-Api-Version header?",
+  "verdict": "YES",
+  "seconds": 6.41,
+  "ghost_seconds": 35.65,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b0edc58c34bd",
+  "vendor": "github",
+  "question": "Can I download the logs of a GitHub Actions job in a public repo?",
+  "verdict": "YES",
+  "seconds": 8.74,
+  "ghost_seconds": 60.69,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b6510729d29a",
+  "vendor": "github",
+  "question": "Can I read closingIssuesReferences for a pull request through GraphQL?",
+  "verdict": "YES",
+  "seconds": 4.05,
+  "ghost_seconds": 25.99,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "b8720a59520f",
+  "vendor": "github",
+  "question": "Can I list the private (concealed) members of an organisation I am not part of?",
+  "verdict": "NO",
+  "seconds": 7.7,
+  "ghost_seconds": 51.98,
+  "raced_on": "2026-12-18"
+ },
+ {
+  "race": "bb91923212c2",
+  "vendor": "huggingface",
+  "question": "Can I search models by text and also filter by pipeline tag (e.g. text-classification) in one request?",
+  "verdict": "YES",
+  "seconds": 5.07,
+  "ghost_seconds": 11.6,
+  "raced_on": "2026-12-20"
+ },
+ {
+  "race": "b9fe4daaebe4",
+  "vendor": "huggingface",
+  "question": "Can I list the most-downloaded models, sorted by downloads descending, with a single GET to /api/models?",
+  "verdict": "YES",
+  "seconds": 2.72,
+  "ghost_seconds": 9.42,
+  "raced_on": "2026-12-20"
+ },
+ {
+  "race": "b6d18ff32bee",
+  "vendor": "huggingface",
+  "question": "Can I get a model's parameter count and total safetensors size from the Hub API without downloading the weights?",
+  "verdict": "YES",
+  "seconds": 4.77,
+  "ghost_seconds": 12.13,
+  "raced_on": "2026-12-20"
+ },
+ {
+  "race": "b7ce9df02566",
+  "vendor": "huggingface",
+  "question": "Can I list a repo's files with their sizes, recursively, without cloning it?",
+  "verdict": "YES",
+  "seconds": 2.15,
+  "ghost_seconds": 6.35,
+  "raced_on": "2026-12-20"
+ },
+ {
+  "race": "b85e56e104a4",
+  "vendor": "huggingface",
+  "question": "Can I read a model's or dataset's card metadata (license, languages, tags) as JSON without parsing the README?",
+  "verdict": "YES",
+  "seconds": 2.44,
+  "ghost_seconds": 12.3,
+  "raced_on": "2026-12-20"
+ },
+ {
+  "race": "bd2ad6906bfc",
+  "vendor": "huggingface",
+  "question": "Can I list the commit history of a repo branch through the read-only API?",
+  "verdict": "YES",
+  "seconds": 2.4,
+  "ghost_seconds": 7.72,
+  "raced_on": "2026-12-20"
+ },
+ {
+  "race": "ba0d5b6a1b64",
+  "vendor": "huggingface",
+  "question": "Can I search datasets and sort them by likes?",
+  "verdict": "YES",
+  "seconds": 1.94,
+  "ghost_seconds": 7.12,
+  "raced_on": "2026-12-20"
+ },
+ {
+  "race": "b211784d1b36",
+  "vendor": "huggingface",
+  "question": "Can I check a Space's SDK and runtime stage (running, paused, etc.) from the API?",
+  "verdict": "YES",
+  "seconds": 2.29,
+  "ghost_seconds": 7.99,
+  "raced_on": "2026-12-20"
+ },
+ {
+  "race": "b4e529fd407c",
+  "vendor": "huggingface",
+  "question": "Can I find a file's exact size with a HEAD request to /resolve/<rev>/<file> instead of downloading it?",
+  "verdict": "YES",
+  "seconds": 8.31,
+  "ghost_seconds": 50.73,
+  "raced_on": "2026-12-20"
+ },
+ {
+  "race": "b73568116826",
+  "vendor": "huggingface",
+  "question": "Can I page through all results of a model search using the cursor in the Link header?",
+  "verdict": "YES",
+  "seconds": 3.2,
+  "ghost_seconds": 13.75,
+  "raced_on": "2026-12-20"
+ },
+ {
+  "race": "b0dc513f4c90",
+  "vendor": "huggingface",
+  "question": "Can I see that a model is gated, and list its files, without having access to it?",
+  "verdict": "YES",
+  "seconds": 2.21,
+  "ghost_seconds": 10.25,
+  "raced_on": "2026-12-20"
+ },
+ {
+  "race": "b6ecfa744fe7",
+  "vendor": "huggingface",
+  "question": "Can I download config.json of a gated model (meta-llama/Llama-3.1-8B) with no token and no accepted terms?",
+  "verdict": "BLOCKED",
+  "seconds": 3.99,
+  "ghost_seconds": 26.01,
+  "raced_on": "2026-12-20"
+ },
+ {
+  "race": "b0ab89e5eaed",
+  "vendor": "huggingface",
+  "question": "Can I jump straight to page N of /api/models results using a page= or offset parameter?",
+  "verdict": "NO",
+  "seconds": 2.38,
+  "ghost_seconds": 13.16,
+  "raced_on": "2026-12-20"
+ },
+ {
+  "race": "ba48ab06ac53",
+  "vendor": "huggingface",
+  "question": "Can I sort the model list by parameter count (or model size) server-side?",
+  "verdict": "NO",
+  "seconds": 2.86,
+  "ghost_seconds": 12.0,
+  "raced_on": "2026-12-20"
+ },
+ {
+  "race": "b6df35bbce5c",
+  "vendor": "huggingface",
+  "question": "Can I get more than 1000 models back from one /api/models request by setting a large limit?",
+  "verdict": "NO",
+  "seconds": 2.15,
+  "ghost_seconds": 8.15,
+  "raced_on": "2026-12-20"
+ }
+]

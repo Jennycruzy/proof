@@ -85,6 +85,14 @@ Real questions from GitHub issues about the listed APIs are raced and scored aga
 
 62 questions could be scored: 60 right, 0 wrong, 2 no verdict. 82 real questions raced; 20 have no public source to check against, so they are shown but not scored.
 
+Score it yourself from a fresh clone, no key needed; the 82 races are in `bench/races.json`:
+
+```sh
+python scripts/score.py --answers bench/answers.json --results bench/races.json --markdown
+```
+
+After these races PROOF got a stricter rule for "no": a field missing from a default reply does not count until the script has asked the API for it. It came from a live question that got a wrong "Not supported". That question and 23 more, chosen because the answer hides behind an option or is a real "no", were then raced on all but the Fireworks API: 24 of 24 right (`bench/asked_for_it.json`).
+
 The key marks a question "blocked" when the API refuses the key or plan the checks run on, so "Not on this key" is right there and is counted under "right" too; "unclear" is shown but never scored. "Within 8 s" counts right answers that arrived within eight seconds; "slow within 8 s" the same at 100 tokens a second.
 
 ## The same AI without running code
@@ -102,7 +110,7 @@ The plain call was wrong on these questions:
 | Can I get text embeddings for my RAG pipeline? | yes | blocked | [open](https://askproof.vercel.app/p/b970f973d073) |
 | Can I rerank search results with a Fireworks reranker? | yes | blocked | [open](https://askproof.vercel.app/p/bf5798b2e254) |
 
-Twice the model said a documented feature does not exist; twice it said a feature works on a key where the API refuses it. A race finds the first kind by calling the API and the second by reading the refusal.
+Twice the model said a documented feature does not exist; twice it said a feature works on a key where the API refuses it. A race finds the first kind by calling the API and the second by reading the refusal. On the 15 Hugging Face questions, asked the same way later, the plain call got 14 right and 1 wrong; PROOF got 15 right.
 
 | API | plain call right | wrong | no answer | PROOF right | wrong | no verdict |
 |---|---:|---:|---:|---:|---:|---:|
@@ -268,7 +276,7 @@ python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt -r require
 .venv/bin/python -m pytest -q
 ```
 
-They cover the relay (every allow and deny rule for each API, path tricks, GraphQL queries against mutations, subscriptions and batches, run-key lifetimes and call caps), the engine (verdict and reviewer parsing, quorum, splits, deadlines, repairs, relay-refused and sign-in-refused runs), vendor files, redaction, scoring and the two comparison blocks, the benchmark and queue scripts, the store, every app route and state, the owner commands, the nightly re-race and relabelling, and the waiting-time figures.
+944 tests. They cover the relay (every allow and deny rule for each API, path tricks, GraphQL queries against mutations, subscriptions and batches, run-key lifetimes and call caps), the engine (verdict and reviewer parsing, quorum, splits, deadlines, repairs, relay-refused and sign-in-refused runs), vendor files, redaction, scoring and the two comparison blocks, the benchmark and queue scripts, the store, every app route and state, the owner commands, the nightly re-race and relabelling, and the waiting-time figures.
 
 ## Licence
 

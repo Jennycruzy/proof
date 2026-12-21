@@ -1,0 +1,194 @@
+[
+ {
+  "vendor": "npm",
+  "question": "Can I get the weekly downloads of a scoped package?",
+  "known_answer": "yes",
+  "verdict": "YES",
+  "seconds": 2.63,
+  "evidence": "GET /downloads/point/last-week/@types/node returned downloads=740093282 for 2026-12-13..2026-12-19"
+ },
+ {
+  "vendor": "npm",
+  "question": "Can I get the downloads of several scoped packages in one bulk request?",
+  "known_answer": "no",
+  "verdict": "NO",
+  "seconds": 4.05,
+  "evidence": "single package works but bulk request returned 400 {\"error\":\"scoped packages are not currently supported in bulk lookups\"}"
+ },
+ {
+  "vendor": "npm",
+  "question": "Can I see if a package version is deprecated from the registry API?",
+  "known_answer": "yes",
+  "verdict": "YES",
+  "seconds": 4.14,
+  "evidence": "GET /npm/request/latest returned deprecated='request has been deprecated, see https://github.com/request/request/issues/3142' for 2.88.2, matching the full doc's versions['2.88.2'].deprecated, while express/latest has no deprecated field"
+ },
+ {
+  "vendor": "npm",
+  "question": "Can I get the publish date of every version of a package?",
+  "known_answer": "yes",
+  "verdict": "YES",
+  "seconds": 3.4,
+  "evidence": "full registry doc for express lists a publish timestamp for all 290 versions (e.g. 1.0.0 @ 2010-12-29T19:38:25.450Z, latest @ 2026-10-09T12:56:54.505Z)"
+ },
+ {
+  "vendor": "pypi",
+  "question": "Can I tell from the JSON API which Python versions a release supports?",
+  "known_answer": "yes",
+  "verdict": "YES",
+  "seconds": 3.23,
+  "evidence": "JSON API exposes info.requires_python = '>=3.10' for httpx 0.29.0 (consistent on /pypi/<project>/<version>/json)"
+ },
+ {
+  "vendor": "pypi",
+  "question": "Can I see which releases of a project were yanked?",
+  "known_answer": "yes",
+  "verdict": "YES",
+  "seconds": 5.37,
+  "evidence": "/simple/<project>/ JSON lists every file with a 'yanked' flag (requests: 4 yanked, urllib3: 8 yanked, e.g. requests-2.32.0-py3-none-any.whl yanked=Yanked due to conflicts with CVE-2024-35195 mitigation)"
+ },
+ {
+  "vendor": "pypi",
+  "question": "Can I get the SHA-256 hash of a release file without downloading it?",
+  "known_answer": "yes",
+  "verdict": "YES",
+  "seconds": 2.37,
+  "evidence": "JSON API returned sha256 2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0 for requests requests-2.34.2-py3-none-any.whl and Simple API returned sha256 b9b944d1f1ffb580488c1adee8683c6b887ee1a1912b43ba19de4039d17510d5 for urllib3 urllib3-0.3.tar.gz without downloading any file"
+ },
+ {
+  "vendor": "pypi",
+  "question": "Can I get real download counts for a project from the JSON API?",
+  "known_answer": "no",
+  "verdict": "NO",
+  "seconds": 5.43,
+  "evidence": "JSON API responses for requests and urllib3 contain no download-count field (keys: info, last_serial, releases, urls, vulnerabilities); PyPI JSON API exposes no download counts"
+ },
+ {
+  "vendor": "huggingface",
+  "question": "Can I get the all-time download count of a model from the Hub API, not just the last 30 days?",
+  "known_answer": "yes",
+  "verdict": "YES",
+  "seconds": 2.96,
+  "evidence": "/api/models/openai-community/gpt2?expand[]=downloadsAllTime returned downloadsAllTime=1011235895 alongside downloads=28823822"
+ },
+ {
+  "vendor": "huggingface",
+  "question": "Can I get more than 1000 models back from one /api/models request by setting a large limit?",
+  "known_answer": "no",
+  "verdict": "NO",
+  "seconds": 4.08,
+  "evidence": "/api/models?limit=5000 returned only 1000 models (server caps page size at 1000)"
+ },
+ {
+  "vendor": "huggingface",
+  "question": "Can I sort the model list by parameter count (or model size) server-side?",
+  "known_answer": "no",
+  "verdict": "NO",
+  "seconds": 4.48,
+  "evidence": "server rejected sort=parameters: {\"error\":\"✖ Invalid sort parameter: parameters\"}"
+ },
+ {
+  "vendor": "huggingface",
+  "question": "Can I jump straight to page N of /api/models results using a page= or offset parameter?",
+  "known_answer": "no",
+  "verdict": "NO",
+  "seconds": 3.61,
+  "evidence": "page= and offset= are accepted but ignored; both return the same first-page results as the baseline"
+ },
+ {
+  "vendor": "github",
+  "question": "Can I get more than 100 issues in a single page by setting per_page=500 on the list repository issues endpoint?",
+  "known_answer": "no",
+  "verdict": "NO",
+  "seconds": 2.77,
+  "evidence": "per_page=500 capped at 100 issues per page (Link: <https://api.github.com/repositories/212613049/issues?per_page=100&state=all&after=Y3Vyc29yOnYyOpLPAAABolPmJ1DPAAAAAZkK8jc%3D&page=2>; rel=\"next\")"
+ },
+ {
+  "vendor": "github",
+  "question": "Can a search return more than 1,000 results if I keep paging?",
+  "known_answer": "no",
+  "verdict": "NO",
+  "seconds": 6.19,
+  "evidence": "page 11 refused: {\"message\":\"Only the first 1000 search results are available\",\"documentation_url\":\"https://docs.github.com/v3/search/\",\"status\":\"422\"}"
+ },
+ {
+  "vendor": "github",
+  "question": "Can I get the date a branch was created?",
+  "known_answer": "no",
+  "verdict": "NO",
+  "seconds": 3.89,
+  "evidence": "REST branch object has only keys ['_links', 'commit', 'name', 'protected', 'protection', 'protection_url'] (no creation date); commit date 2026-12-18T16:53:40Z is the commit's, not the branch's"
+ },
+ {
+  "vendor": "github",
+  "question": "Can I list the private (concealed) members of an organisation I am not part of?",
+  "known_answer": "no",
+  "verdict": "NO",
+  "seconds": 8.37,
+  "evidence": "/orgs/PyGithub/members returns only the same 4 logins as /orgs/PyGithub/public_members (complete=True); no concealed members are listed for a non-member"
+ },
+ {
+  "vendor": "github",
+  "question": "Does the GitHub REST API's List pull request files endpoint return body, body_text, or body_html fields when requested through media types?",
+  "known_answer": "no",
+  "verdict": "NO",
+  "seconds": 10.35,
+  "evidence": "List pull request files returns only ['additions', 'blob_url', 'changes', 'contents_url', 'deletions', 'filename', 'patch', 'raw_url', 'sha', 'status']; no body, body_text, or body_html field is present even with the full+json media type"
+ },
+ {
+  "vendor": "github",
+  "question": "Can I get a repository's README already rendered as HTML from the API?",
+  "known_answer": "yes",
+  "verdict": "YES",
+  "seconds": 3.68,
+  "evidence": "GET /repos/cli/cli/readme with Accept: application/vnd.github.html+json returned content-type 'application/vnd.github.html+json; charset=utf-8' with rendered HTML (22045 chars, e.g. '<div id=\"readme\" class=\"md\" data-path=\"README.md\"><article class=\"markdown-body entry-content container-lg\"…"
+ },
+ {
+  "vendor": "huggingface",
+  "question": "Can I get the size of each file in a model repository without downloading anything?",
+  "known_answer": "yes",
+  "verdict": "YES",
+  "seconds": 4.31,
+  "evidence": "/api/models/openai-community/gpt2/tree/main returned 16 files each with an integer 'size' field (e.g. .gitattributes = 445 bytes) without downloading file contents"
+ },
+ {
+  "vendor": "npm",
+  "question": "Can I get download counts for each version of a package?",
+  "known_answer": "yes",
+  "verdict": "YES",
+  "seconds": 2.15,
+  "evidence": "/versions/express/last-week returned per-version counts for 290 versions, e.g. [('5.2.1', 66035159), ('5.3.0', 64215857), ('4.22.3', 38273435)]"
+ },
+ {
+  "vendor": "pypi",
+  "question": "Can I list the known security vulnerabilities of a specific release?",
+  "known_answer": "yes",
+  "verdict": "YES",
+  "seconds": 3.32,
+  "evidence": "GET /pypi/requests/2.31.0/json returned a 'vulnerabilities' array (6 entries) listing known security advisories for that release"
+ },
+ {
+  "vendor": "huggingface",
+  "question": "Can I see which inference providers serve a model from the Hub API?",
+  "known_answer": "yes",
+  "verdict": "YES",
+  "seconds": 7.83,
+  "evidence": "/api/models/sentence-transformers/all-MiniLM-L6-v2?expand[]=inferenceProviderMapping returned providers ['hf-inference', 'deepinfra'] with statuses {\"hf-inference\": {\"status\": \"live\", \"providerId\": \"sentence-transformers/all-MiniLM-L6-v2\", \"task\": \"sentence-similarity\", \"isModelAuthor\": false}…"
+ },
+ {
+  "vendor": "github",
+  "question": "Can I get only the raw diff of a pull request as plain text?",
+  "known_answer": "yes",
+  "verdict": "YES",
+  "seconds": 2.93,
+  "evidence": "GET /repos/cli/cli/pulls/1 with Accept: application/vnd.github.v3.diff returned application/vnd.github.v3.diff; charset=utf-8 plain-text diff starting 'diff --git a/command/pr.go b/command/pr.go' (2246 bytes)"
+ },
+ {
+  "vendor": "npm",
+  "question": "Can I sort npm search results by weekly downloads with a sort parameter?",
+  "known_answer": "no",
+  "verdict": "NO",
+  "seconds": 3.77,
+  "evidence": "/-/v1/search accepts the request but ignores sort=downloads (identical order to unsorted: True)"
+ }
+]

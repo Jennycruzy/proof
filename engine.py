@@ -47,6 +47,17 @@ SHARED_COUNTER = ("The API's usage counters (such as x-ratelimit-remaining) are 
                   "so a drop between two calls does not show that your call cost anything. Make the two calls back to back and repeat "
                   "the pair up to 6 times: one pair in which the counter did not move proves the call was free. If it moved every "
                   "time, that settles nothing: never print NO because of it.\n")
+# A field that is missing from a default reply is not a missing feature: many APIs send it only when asked.
+ASK_FOR_IT = ("A field missing from the default reply does not show the API lacks it: many APIs send extra data only when asked. "
+              "Ask for it in the ways this API documents: an expand, fields, include or select parameter, another Accept type, a more "
+              "detailed or related endpoint, or the library's own option for it. If you do not know the option names, send one that "
+              "cannot exist: many APIs answer with an error that lists every valid one, and you can then use the right one. Print "
+              "what each of these calls returned. Print YES if any of them gives what was asked. Print NO only if at least two such "
+              "attempts did not, and name them in the evidence.\n")
+REVIEW_ABSENT = ("\nOne more rule, because this NO rests on something missing from a reply and not on a refusal: it is GENUINE only if the "
+                 "script also asked for the missing data in the ways this API documents (an expand, fields or include parameter, another "
+                 "Accept type, a related endpoint, a library option) and the output shows what came back. If you know a documented way it "
+                 "did not try, or the output shows the data for any example, answer SCRIPT_BUG and name it.")
 # "Any user", "every repository", "always": a claim about all cases, which examples that happen to work cannot prove.
 ASKS_EVERY = re.compile(r"(?i)(?<!without )(?<!there )(?<!if )(?<!not )(?<!up )\b(?:any|every)\s+"
                         r"(?!way\b|of\b|time\b|chance\b|extra\b|more\b|other\b|better\b|\d)\w|"
@@ -478,14 +489,18 @@ class Race:
             shared = v == "NO" and counter_moved(evidence)
             if shared:  # every runner uses the same key, so another one may have moved the counter
                 v = None
-            self._tried_run(li, out, rc, v, evidence, bare=bare_no, relay=relay_refused, auth=auth_no, broken=broken, shared=shared, vague=vague)
+            absent = v == "NO" and not every and rests_on_absence(evidence)
+            unasked = absent and not asked_for_more(code, self._relay_bases())
+            if unasked:  # the default reply lacks it, and the script never asked for it
+                v = None
+            self._tried_run(li, out, rc, v, evidence, unasked=unasked, bare=bare_no, relay=relay_refused, auth=auth_no, broken=broken, shared=shared, vague=vague)
             await self._ev("run_done", lane=li, attempt=attempt, secs=round(es, 2), rc=rc,
                            verdict=v, evidence=evidence, out=out[-1500:])
             if v and not self.done.is_set():
                 tmpl = {"YES": REVIEW_YES, "NO": REVIEW_NO, "BLOCKED": REVIEW_BLOCKED}[v]
                 await self._ev("review_start", lane=li, verdict=v)
                 ask = [{"role": "user", "content": tmpl.format(q=self.q, code=code, out=out[-800:])
-                        + ({"YES": EVERY_YES, "NO": EVERY_NO}.get(v, "") if every else "")}]
+                        + ({"YES": EVERY_YES, "NO": EVERY_NO}.get(v, "") if every else "") + (REVIEW_ABSENT if absent and v == "NO" else "")}]
                 good, bad = ("FAITHFUL", "UNFAITHFUL") if v == "YES" else ("GENUINE", "SCRIPT_BUG")
                 rv = await self._call_model(li, ask, 0, None)
                 slow += 0.5 + rv.tokens / SLOW_TPS
@@ -527,6 +542,7 @@ class Race:
                    "measured on a call that succeeded or an error that names the feature.\n"
                    if bare_no else
                    self.v["vague_refusal_hint"] + "\n" if vague else
+                   ASK_FOR_IT if unasked else
                    "An internal server error (HTTP 5xx) does not show the feature is missing. Try the documented form "
                    "of the request once more; print NO only if the API answers with an error that names the feature, "
                    "or with behaviour you measured on a call that succeeded.\n"
@@ -657,7 +673,7 @@ class Race:
         e = self.tried.setdefault(li, {"lane": li, "calls": [], "result": "writing a script"})
         e["result"] = _short_result(result)
 
-    def _tried_run(self, li, out, rc, v, evidence, bare=False, relay=False, auth=False, broken=False, shared=False, vague=False):
+    def _tried_run(self, li, out, rc, v, evidence, bare=False, relay=False, auth=False, broken=False, shared=False, vague=False, unasked=False):
         if v == "YES":
             res = "works"
         elif v in ("NO", "BLOCKED"):
@@ -666,6 +682,8 @@ class Race:
             res = "sent back: " + (evidence or "404 on a path it chose")
         elif vague:
             res = "sent back: the error did not name a cause"
+        elif unasked:
+            res = "sent back: not in the default reply, and the script had not asked the API for it"
         elif broken:
             res = "sent back: the server failed (" + (evidence or "HTTP 5xx") + ")"
         elif shared:
@@ -682,7 +700,8 @@ class Race:
         self._tried_result(li, res)
 
     def _tried(self):
-        return [{"lane": e["lane"], "calls": list(e["calls"]), "result": e["result"]}
+        return [{"lane": e["lane"], "calls": list(e["calls"]),
+                 "result": "was still writing when the race ended" if e["result"] == "writing a script" else e["result"]}
                 for _, e in sorted(self.tried.items())]
 
 
@@ -765,6 +784,37 @@ def vague_refusal(words, evidence, out):
         return False
     said = (evidence or "") + "\n" + (out or "")
     return not (NAMED_CAUSE.search(said) or MEASURED.search(evidence or ""))
+
+
+ABSENCE = re.compile(
+    r"(?i)\b(?:no|without|lacks?|lacking|missing)\b[^\n;]{0,60}\b(?:fields?|keys?|propert(?:y|ies)|attributes?|total)\b|"
+    r"\b(?:fields?|keys?|propert(?:y|ies)|attributes?)\b[^\n;]{0,60}\b(?:not (?:present|found|included|returned|exposed)|absent|missing|does not exist)\b|"
+    r"\b(?:expos|return|contain|includ|show|provid)\w*\s+only\b[^\n;]{0,60}(?:\bkeys?\b|\bfields?\b|['\"\[{])|"
+    r"\bnot (?:present|included|exposed) in (?:the )?(?:response|reply|body|output)\b")
+STATED_LIMIT = re.compile(r"(?i)\b(?:HTTP |status(?: code)? |error code:? )?4(?:00|05|09|10|22)\b|\bcapped\b|\bignored?s?\b|"
+                          r"\bunsupported\b|\bnot supported\b|\binvalid\b")
+
+
+def rests_on_absence(evidence):
+    """True when a NO rests on something missing from a reply, with no refusal, cap or ignored parameter behind it."""
+    e = evidence or ""
+    return bool(ABSENCE.search(e)) and not STATED_LIMIT.search(e)
+
+
+_OPTION = r"(?:expand|fields?|include|includes|select|full|files_metadata|securityStatus|embed|view|verbose|detail)"
+ASKED_MORE = re.compile(rf"(?i)[?&]{_OPTION}(?:\[\]|%5B%5D)?=|[\"']{_OPTION}(?:\[\])?[\"']\s*[:,]\s*(?![\"']?\s*\)|\s*in\b)[\[\"'\w]|"
+                        rf"[(,]\s*{_OPTION}\s*=\s*(?!=)|/github-graphql\b")
+_ACCEPT = re.compile(r"(?i)[\"']Accept[\"']\s*[:,]\s*f?[\"']([^\"']+)[\"']")
+_PLAIN_TYPES = {"application/json", "application/vnd.github+json", "application/vnd.github.v3+json", "*/*"}
+
+
+def asked_for_more(code, relay_bases):
+    """True when a script did more than read one kind of default reply: it sent an option that asks for extra data,
+    another Accept type, or looked at three differently shaped paths. Words in its messages do not count."""
+    code = code or ""
+    if ASKED_MORE.search(code) or any(t.strip().lower() not in _PLAIN_TYPES for t in _ACCEPT.findall(code)):
+        return True
+    return len({c.split("?")[0].count("/") for c in calls_made(code, relay_bases)}) >= 3
 
 
 SERVER_FAULT = re.compile(r"(?i)\binternal[ _](?:server[ _])?error\b|\bserver_error\b|\bbad gateway\b|\bservice unavailable\b|"

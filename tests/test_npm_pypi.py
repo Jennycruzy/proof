@@ -18,6 +18,7 @@ async def status(method, path):
     "npm/express", "npm/express/latest", "npm/express/4.18.2", "npm/@types/node", "npm/@types/node/latest",
     "npm/-/v1/search?text=react&size=2", "npm-downloads/downloads/point/last-week/express",
     "npm-downloads/downloads/range/2026-01-01:2026-01-31/@babel/core", "npm-downloads/downloads/point/last-week/react,vue",
+    "npm-downloads/versions/express/last-week",
     "pypi/pypi/requests/json", "pypi/pypi/requests/2.31.0/json", "pypi/simple/requests/",
     "pypi/integrity/sampleproject/4.0.0/sampleproject-4.0.0.tar.gz/provenance",
 ])
@@ -27,7 +28,7 @@ async def test_the_read_calls_a_proof_needs_are_passed(path):
 
 @pytest.mark.parametrize("path", [
     "npm/-/whoami", "npm/-/npm/v1/tokens", "npm/-/user/org.couchdb.user:x", "npm/-/npm/v1/security/audits",
-    "npm/-/org/acme/user", "npm/-/package/express/dist-tags", "npm-downloads/versions/express/last-week", "npm",
+    "npm/-/org/acme/user", "npm/-/package/express/dist-tags", "npm-downloads/versions/express/last-year", "npm",
     "pypi/simple/", "pypi/legacy/", "pypi/manage/projects/", "pypi/search/", "pypi/pypi", "pypi/account/login/",
 ])
 async def test_account_admin_and_whole_index_calls_are_refused(path):

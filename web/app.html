@@ -175,7 +175,7 @@ body.proofmode .race #stage{order:2;margin-top:26px}
       <button class="btn btn-red" id="go" type="submit">Start the race <span class="arrow" aria-hidden="true">→</span></button>
       <p class="msg" id="msg" role="status"></p>
       <div class="examples"><span class="lbl">Questions to try</span><ul id="ex"></ul></div>
-      <p class="safe">Code runs in a sealed sandbox with no internet. Your question and its result are saved. Short, plain questions also appear in the visitors' list below.</p>
+      <p class="safe">Code runs in a sealed sandbox that can reach only the API you picked. Your question and its result are saved. Short, plain questions also appear in the visitors' list below.</p>
     </form>
 
     <section class="race" aria-label="Race">
@@ -339,7 +339,7 @@ function renderSheet(v, p) {
   const docs = vendors.find(x => x.id === p.vendor)?.docs_url || "";
   const head = v.verdict === "YES" ? "Proven: it works."
     : label === "Not always" ? "Not for every case, and here is an example where it fails."
-    : v.verdict === "NO" ? "Not supported, and here is the server's answer."
+    : v.verdict === "NO" ? "Not supported, and here is what the API returned."
     : blocked ? "Not on this key: this site's key was refused, and here is the server's answer."
     : "No verdict yet. PROOF claims nothing.";
   const similar = unsure ? similarAnswers(p.question, p.id) : [];
